@@ -196,6 +196,92 @@ window.CRATE_LISTAS = [
   ]
  },
  {
+  "id": "explorar",
+  "nombre": "Explorar",
+  "rolas": [
+   {
+    "id": "explorar-0",
+    "a": "Eden Burns & Christopher Tubbs",
+    "t": "Drums Are Dangerous",
+    "d": 323,
+    "yt": "8e6mnf_O79M",
+    "b": 122
+   },
+   {
+    "id": "explorar-1",
+    "a": "DJ Rocca",
+    "t": "Ferroso",
+    "d": 307,
+    "yt": "aUasjoH_Xh8",
+    "b": 120
+   },
+   {
+    "id": "explorar-2",
+    "a": "Concret & Iñigo Vontier",
+    "t": "Casablanca",
+    "d": 406,
+    "yt": "fHiP_RCS78M",
+    "b": 120
+   },
+   {
+    "id": "explorar-3",
+    "a": "Ability II, DJ Steve & Luca Lozano",
+    "t": "My Definition of Bass (Assid Mix)",
+    "d": 310,
+    "yt": "TqaFJxYL-m8",
+    "b": 120
+   },
+   {
+    "id": "explorar-4",
+    "a": "DJ Rocca & Lex (Athens)",
+    "t": "Sun Deck",
+    "d": 320,
+    "yt": "T09kDHfa0ds",
+    "b": 116
+   },
+   {
+    "id": "explorar-5",
+    "a": "Iñigo Vontier",
+    "t": "Desperado",
+    "d": 383,
+    "yt": "x6ze62i6p0Y",
+    "b": 125
+   },
+   {
+    "id": "explorar-6",
+    "a": "Eden Burns",
+    "t": "Challenge God With Your House",
+    "d": 427,
+    "yt": "u9CnkKDPx5k",
+    "b": 122
+   },
+   {
+    "id": "explorar-7",
+    "a": "DJ Rocca",
+    "t": "Italo Boogie Stomp",
+    "d": 387,
+    "yt": "8FY2U2WkHTE",
+    "b": 115
+   },
+   {
+    "id": "explorar-8",
+    "a": "Iñigo Vontier & Concret",
+    "t": "Kiodo (Lauer Remix)",
+    "d": 360,
+    "yt": "tuan_pmch9Q",
+    "b": 120
+   },
+   {
+    "id": "explorar-9",
+    "a": "Eden Burns",
+    "t": "Telephone Terror",
+    "d": 241,
+    "yt": "CRAMxDJuK_w",
+    "b": 124
+   }
+  ]
+ },
+ {
   "id": "hoy",
   "nombre": "Hoy",
   "rolas": [
