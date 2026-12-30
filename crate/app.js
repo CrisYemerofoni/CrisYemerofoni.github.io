@@ -200,6 +200,7 @@
     if (q === 'salto') { const { primera, n } = motor.saltadas; nota(n === 1 ? 'No encontré de dónde sonar "' + primera.t + '". Sigo con la siguiente' : n + ' rolas no tienen de dónde sonar. Sigo con la que sí'); }
     if (q === 'cerradas') { const c = cerrada(motor.rola); nota('Salté rolas de ' + c.titulo + ' porque no la puedo abrir', () => permiso(c), c.estado === 'pide' ? 'Dar permiso' : 'Reintentar'); }
     if (q === 'permiso') { mostrar(''); $('cajatxt').textContent = 'Esta rola vive en ' + cerrada(motor.rola).titulo; const l = motor.lote, i = motor.i; permiso(cerrada(motor.rola), () => { if (motor.lote === l && motor.i === i && motor.estado === 'permiso') motor.ir(i); }); }
+    if (q === 'caido') { mem.rola = C.clave(motor.rola); guardar(); guardarCola(); nota('YouTube o SoundCloud no están respondiendo. Me quedé en esta rola: dale play para intentar otra vez'); }
     if (q === 'atorado') nota('Ninguna rola de esta lista pudo sonar. Revisa tu internet o tus carpetas');
     if (q === 'sininternet' && ultimo > 5) retoma = { k: C.clave(motor.rola), s: ultimo };
     if (q === 'sininternet') nota('Sin internet. Retomo esta rola cuando vuelva');
@@ -252,7 +253,7 @@
     if (r) { $('t').textContent = r.t; $('a').textContent = r.a || motor.nombre || ''; }
     $('icono').setAttribute('d', suena || carga ? ICONO.pausa : ICONO.play); $('play').setAttribute('aria-label', suena || carga ? 'Pausa' : 'Reproducir');
     document.title = r && suena ? r.t + ' · ' + r.a : 'Crate';
-    const f = motor.fuente; $('desde').textContent = motor.estado === 'sininternet' ? 'Sin internet. Espero para seguir con esta rola.' : motor.estado === 'permiso' ? cerrada(motor.rola) && cerrada(motor.rola).estado === 'perdida' ? 'No encuentro la carpeta de esta rola.' : 'Falta tu permiso para abrir la carpeta. Dale play.' : motor.estado === 'fin' ? 'Terminó la lista. Dale play para oírla otra vez.' : f ? (carga ? 'Abriendo desde ' : 'Suena desde ') + (f.tipo === 'archivo' ? 'tu archivo.' : C.NOMBRE[f.tipo] + '.') : 'Tu archivo va primero. Si no lo tienes, Crate usa YouTube o SoundCloud.';
+    const f = motor.fuente; $('desde').textContent = motor.estado === 'sininternet' ? 'Sin internet. Espero para seguir con esta rola.' : motor.estado === 'permiso' ? cerrada(motor.rola) && cerrada(motor.rola).estado === 'perdida' ? 'No encuentro la carpeta de esta rola.' : 'Falta tu permiso para abrir la carpeta. Dale play.' : motor.estado === 'caido' ? 'El servicio no respondió. Dale play para intentar otra vez.' : motor.estado === 'fin' ? 'Terminó la lista. Dale play para oírla otra vez.' : f ? motor.anuncio ? 'Anuncio de YouTube. Puedes saltarlo en el video.' : (carga ? 'Abriendo desde ' : 'Suena desde ') + (f.tipo === 'archivo' ? 'tu archivo.' : C.NOMBRE[f.tipo] + '.') : 'Tu archivo va primero. Si no lo tienes, Crate usa YouTube o SoundCloud.';
     const q = r && esta(claveLista(mem.quedo), r); $('si').setAttribute('aria-pressed', String(!!q)); $('si').textContent = q ? 'En tu lista' : 'Me la quedo';
     for (const x of ['si', 'no', 'ant', 'sig']) $(x).disabled = !r;
     $('mt').textContent = r ? r.t : ''; $('ma').textContent = r ? r.a : ''; $('micono').setAttribute('d', suena || carga ? ICONO.pausa : ICONO.play); $('mplay').setAttribute('aria-label', suena || carga ? 'Pausa' : 'Reproducir'); acomodar();
@@ -269,7 +270,7 @@
   function acomodar() { const m = !$('musica').hidden, hay = m && motor.i >= 0 && (motor.fuente || motor.estado === 'pausa' || motor.estado === 'sininternet' || motor.estado === 'permiso'); $('mini').hidden = !hay; $('escuchar').hidden = m && !hay; $('escuchar').classList.toggle('chiquito', !!hay); document.body.classList.toggle('conmini', !!hay); $('escuchar').dataset.sale = motor.fuente ? motor.fuente.tipo : ''; }
   const claveLista = (l) => l.map(C.clave);
   function reloj() {
-    let { s, d } = motor.tiempo(); if (retoma) s = retoma.s; const dur = d || (motor.rola && motor.rola.d) || 0, p = dur ? s / dur : 0;
+    let { s, d } = motor.tiempo(); if (motor.estado === 'cargando') s = 0; if (retoma) s = retoma.s; const dur = d || (motor.rola && motor.rola.d) || 0, p = dur ? s / dur : 0;
     $('luz').setAttribute('d', C.luz(p)); $('va').textContent = C.tiempo(s); $('dura').textContent = C.tiempo(dur);
     if (!arrastra) $('barra').value = Math.round(p * 1000); $('barra').setAttribute('aria-valuetext', C.tiempo(s) + ' de ' + C.tiempo(dur));
   }

@@ -120,7 +120,7 @@
       this.cola = []; this.i = -1; this.turno = 0; this.estado = 'quieto'; this.malas = new Map(); this.seguidas = 0; this.fuente = null;
     }
     get rola() { return this.cola[this.i] || null; }
-    cargar(cola, i = 0) { this.cola = cola.slice(); this.lote++; this.seguidas = 0; return this.ir(i); }
+    cargar(cola, i = 0) { this.cola = cola.slice(); this.racha = null; this.lote++; this.seguidas = 0; return this.ir(i); }
     // auto: avance solo, sin clic. No se detiene en lo que pide permiso si hay algo mas que suene
     ir(i, auto) {
       this.parar();
@@ -134,14 +134,15 @@
       this.fuente = null;
       if (!f) { if (this.permiso(this.rola)) { const j = this.auto ? this.cola.findIndex((r, x) => x > this.i && this.fuentesDe(r).length) : -1; if (j > 0) { this.aviso('cerradas'); return this.ir(j, true); } this.estado = 'permiso'; this.aviso('permiso'); return; } return this.saltar(); }
       if (f.tipo !== 'archivo' && !this.enLinea()) return this.sinRed();
-      this.fuente = f; this.estado = 'cargando'; this.aviso('fuente');
+      this.fuente = f; this.estado = 'cargando'; this.anuncio = false; this.previo = null; this.aviso('fuente');
       const vivo = () => t === this.turno;
-      this.reloj = setTimeout(() => { if (vivo()) this.otra(); }, this.espera);
+      this.vigila = () => { clearTimeout(this.reloj); this.reloj = setTimeout(() => { if (vivo()) this.otra(); }, this.espera); };
+      this.vigila();
       try {
         await this.salidas[f.tipo].sonar(f.ref, {
-          suena: () => { if (!vivo()) return; clearTimeout(this.reloj); this.seguidas = 0; this.malas.delete(clave(this.rola)); this.estado = 'suena'; this.aviso('estado'); },
+          suena: () => { if (!vivo()) return; clearTimeout(this.reloj); this.anuncio = false; this.seguidas = 0; this.racha = null; this.malas.delete(clave(this.rola)); this.estado = 'suena'; this.aviso('estado'); },
           pausa: () => { if (!vivo()) return; clearTimeout(this.reloj); this.estado = 'pausa'; this.aviso('estado'); },
-          vive: () => { if (!vivo() || this.estado === 'pausa') return; clearTimeout(this.reloj); this.reloj = setTimeout(() => { if (vivo()) this.otra(); }, this.espera); },
+          vive: () => { if (vivo() && this.estado !== 'pausa') this.vigila(); },
           fin: () => { if (vivo()) this.ir(this.i + 1, true); },
           falla: () => { if (vivo()) this.otra(); },
           datos: (d) => { if (vivo()) { Object.assign(this.rola, d); this.aviso('datos'); } }
@@ -154,6 +155,11 @@
     // Marca esta rola y las siguientes que no tengan fuente, sin repintar una por una
     saltar() {
       const primera = this.rola; let j = this.i, n = 0;
+      // Si varias con fuente fallan seguidas, el problema es el servicio: regresa a la primera y avisa
+      if (this.lista.length) {
+        this.racha = this.racha || { i: this.i, n: 0 };
+        if (++this.racha.n >= 4) { for (let x = this.racha.i; x <= this.i; x++) this.malas.delete(clave(this.cola[x])); this.i = this.racha.i; this.racha = null; this.seguidas = 0; this.estado = 'caido'; this.aviso('caido'); return; }
+      }
       do { this.malas.set(clave(this.cola[j]), true); this.seguidas++; n++; j++; }
       while (j < this.cola.length && this.seguidas < this.cola.length && !this.fuentesDe(this.cola[j]).length && !this.permiso(this.cola[j]));
       this.saltadas = { primera, n };
@@ -162,6 +168,11 @@
     }
     // Si la rola deja de avanzar mucho tiempo, busca otra fuente o espera internet
     latido(ahora = Date.now()) {
+      if (this.estado === 'cargando' && this.fuente) { // YouTube pone el anuncio antes de avisar que suena
+        const s = this.tiempo().s, a = this.previo; this.previo = { s, t: this.turno };
+        if (a && a.t === this.turno && s > a.s && this.vigila) { this.vigila(); if (!this.anuncio) { this.anuncio = true; this.aviso('estado'); } }
+        this.pulso = null; return;
+      }
       if (this.estado !== 'suena') { this.pulso = null; return; }
       const s = this.tiempo().s;
       if (!this.pulso || this.pulso.s !== s || this.pulso.t !== this.turno) { this.pulso = { s, t: this.turno, en: ahora }; return; }
@@ -169,10 +180,10 @@
       this.pulso = null; this.otra();
     }
     reintentar() { if (this.estado === 'sininternet') return this.probar(); }
-    siguiente() { return this.ir(this.i + 1); }
+    siguiente() { this.racha = null; return this.ir(this.i + 1); }
     anterior() { if (this.tiempo().s > 5) { this.buscar(0); return; } return this.ir(Math.max(0, this.i - 1)); }
     alternar() {
-      if (!this.fuente) { if (this.estado === 'sininternet') return this.probar(); this.seguidas = 0; if (this.cola.length) return this.ir(this.estado === 'fin' || this.estado === 'atorado' || this.i < 0 ? 0 : this.i); return; }
+      if (!this.fuente) { if (this.estado === 'sininternet') return this.probar(); this.seguidas = 0; this.racha = null; if (this.cola.length) return this.ir(this.estado === 'fin' || this.estado === 'atorado' || this.i < 0 ? 0 : this.i); return; }
       if (this.estado === 'cargando') { this.parar(); this.estado = 'pausa'; this.aviso('estado'); return; }
       const s = this.salidas[this.fuente.tipo]; if (this.estado === 'suena') s.pausar(); else s.seguir();
     }
