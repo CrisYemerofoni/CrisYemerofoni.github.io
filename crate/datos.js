@@ -15,17 +15,23 @@
     const cabe = new Uint8Array(await f.slice(0, 65536).arrayBuffer());
     return { largo: f.size, async da(o, n) { n = Math.max(0, Math.min(n, f.size - o)); if (o + n <= cabe.length) return cabe.subarray(o, o + n); return new Uint8Array(await f.slice(o, o + n).arrayBuffer()); } };
   }
+  const sinSync = (b) => { const o = new Uint8Array(b.length); let n = 0; for (let i = 0; i < b.length; i++) { o[n++] = b[i]; if (b[i] === 255 && b[i + 1] === 0) i++; } return o.subarray(0, n); };
+  const ID = /^[A-Z0-9]{3,4}$/;
   async function id3(r, ini, m) {
     const h = await r.da(ini, 10); if (h.length < 10 || asc(h, 0, 3) !== 'ID3') return 0;
-    const v = h[3], fin = ini + 10 + seguro(h, 6); let p = ini + 10; if (h[5] & 64 && v > 2) { const x = await r.da(p, 4); p += v === 4 ? seguro(x, 0) : be(x, 0) + 4; }
+    const v = h[3], largo = 10 + seguro(h, 6); let da = (o, n) => r.da(ini + o, n), fin = largo;
+    if (h[5] & 128 && v < 4 && largo < 3e7) { const b = sinSync(await r.da(ini + 10, largo - 10)); da = async (o, n) => b.subarray(o - 10, o - 10 + n); fin = b.length + 10; }
+    let p = 10; if (h[5] & 64 && v > 2) { const x = await da(p, 4); p += v === 4 ? seguro(x, 0) : be(x, 0) + 4; }
     const cab = v === 2 ? 6 : 10, de = { TIT2: 't', TT2: 't', TPE1: 'a', TP1: 'a', TCON: 'g', TCO: 'g', TALB: 'al', TAL: 'al' };
     for (let n = 0; p + cab < fin && n < 200; n++) {
-      const c = await r.da(p, cab), id = asc(c, 0, v === 2 ? 3 : 4); if (!/^[A-Z0-9]{3,4}$/.test(id)) break;
-      const t = v === 2 ? be(c, 3, 3) : v === 4 ? seguro(c, 4) : be(c, 4); if (!t) { p += cab; continue; }
-      if (de[id] && t < 65536 && !m[de[id]]) { const b = await r.da(p + cab, t); m[de[id]] = texto(b.subarray(1), b[0]); }
+      const c = await da(p, cab), id = asc(c, 0, v === 2 ? 3 : 4); if (!ID.test(id)) break;
+      let t = v === 2 ? be(c, 3, 3) : v === 4 ? seguro(c, 4) : be(c, 4);
+      if (v === 4 && be(c, 4) !== t) { const x = be(c, 4), va = async (q) => q >= fin || ID.test(asc(await da(p + cab + q, 4), 0, 4)) || !(await da(p + cab + q, 1))[0]; if (p + cab + x <= fin && !await va(t) && await va(x)) t = x; } // programas que escriben mal el tamano
+      if (!t) { p += cab; continue; }
+      if (de[id] && t < 65536 && !m[de[id]]) { let b = await da(p + cab, t); if (v === 4) { if (c[9] & 1) b = b.subarray(4); if (c[9] & 2) b = sinSync(b); } m[de[id]] = texto(b.subarray(1), b[0]); }
       p += cab + t; if (m.t && m.a && m.g && m.al) break;
     }
-    return fin - ini;
+    return largo;
   }
   function comentarios(b, o, m) {
     const v = le(b, o); o += 4 + v; const n = le(b, o); o += 4; const de = { TITLE: 't', ARTIST: 'a', GENRE: 'g', ALBUM: 'al' };
@@ -71,7 +77,7 @@
     else if (asc(h, 4, 4) === 'ftyp') await mp4(r, 0, r.largo, m);
     else if (k === 'OggS') { const b = await r.da(0, 65536), s = asc2(b), v = s.indexOf('\x03vorbis'), o = s.indexOf('OpusTags'); if (v >= 0) comentarios(b, v + 7, m); else if (o >= 0) comentarios(b, o + 8, m); }
     else {
-      const salto = asc(h, 0, 3) === 'ID3' ? await id3(r, 0, m) : 0, q = await r.da(salto, 4);
+      let salto = 0; for (let i = 0, n; i < 4 && (n = await id3(r, salto, m)); i++) salto += n; const q = await r.da(salto, 4);
       if (asc(q, 0, 4) === 'fLaC') { for (let p = salto + 4, i = 0; i < 50; i++) { const c = await r.da(p, 4), tipo = c[0] & 127, t = be(c, 1, 3); if (tipo === 0) { const b = await r.da(p + 4, 18), hz = b[10] * 4096 + b[11] * 16 + (b[12] >> 4); if (hz) m.d = ((b[13] & 15) * 4294967296 + be(b, 14)) / hz; } if (tipo === 4) comentarios(await r.da(p + 4, t), 0, m); if (c[0] & 128 || c.length < 4) break; p += 4 + t; } }
       else { await mp3(r, salto, m); if ((!m.t || !m.a) && r.largo > 128) { const b = await r.da(r.largo - 128, 128); if (asc(b, 0, 3) === 'TAG') { m.t = m.t || texto(b.subarray(3, 33), 0); m.a = m.a || texto(b.subarray(33, 63), 0); } } }
     }
@@ -80,12 +86,16 @@
   const asc2 = (b) => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return s; };
 
   const plano = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  // Carpetas que solo guardan samples: no se abren
-  const deSamples = (n) => /(^|[^a-z])(samples?|one[ _.-]?shots?|sample[ _.-]?packs?|splice|loops?|drum[ _.-]?(kit|hit|loop|sample|rack|shot)s?|presets?|sfx|foley|soundbanks?|sound[ _.-]?packs?|cymatics|loopmasters|racks?)([^a-z]|$)/.test(plano(n));
+  // Carpetas que no guardan rolas terminadas (Ableton completo, samples, stems, packs, plantillas, descargas a medias): no se abren.
+  // "Label Sampler 2020" si entra: es un compilado, no samples
+  const deSamples = (n) => { n = plano(n); return /samples|sample([^rs]|$)/.test(n) || /(^|[^a-z])(one[ _.-]?shots?|stems?|drum[ _.-]?(kit|hit|loop|rack|shot)s?|presets?|sfx|soundbanks?|sound[ _.-]?packs?|cymatics|loopmasters|live templates?)([^a-z]|$)/.test(n) || /unison ?packs?/.test(n) || /^(ableton|abletonworks|rolitas|unison|arturia|downloading|incomplete|__macosx|_duplicadosreporte)$/.test(n) || /^abletunes /.test(n); };
+  // Puede ser un disco ("Loops of Infinity") o samples: decide lo que trae cada archivo
+  const deDudosa = (n) => /(^|[^a-z])(splice|loops?|foley|racks?)([^a-z]|$)/.test(plano(n));
   const deInstrumento = (n) => /(^|[^a-z])(kicks?|snares?|claps?|hats?|hi[ _.-]?hats?|hihats?|cymbals?|crash(es)?|rides?|percs?|percussions?|toms?|shakers?|rims?|fills?|fx|risers?|impacts?|sweeps?|stabs?|vocal[ _.-]?(chops?|shots?))([^a-z]|$)/.test(plano(n));
-  const esMia = (s) => /yemero[ _.-]?(foni|phonia|fonia|phoni)/.test(plano(s));
+  const esMia = (s) => /yemero/.test(plano(s)); // solo las que Cristian ya puso en su Music, como YemeroTracks
   const VACIO = /^(unknown( artist| title)?|artista desconocido|desconocido|untitled|sin titulo|no title|various|track ?\d*|pista ?\d*|audio( track)? ?\d*|\d+|-)$/;
-  const lleno = (s) => !!s && !VACIO.test(plano(s).trim());
+  const TITULO_VACIO = /^(unknown( title)?|desconocido|sin titulo|no title|(audio )?track ?\d*|pista ?\d*|-)$/; // "1979", "303" y "Untitled" si son titulos
+  const lleno = (s, titulo) => !!s && !(titulo ? TITULO_VACIO : VACIO).test(plano(s).trim());
   // '' entra; si no, el motivo por el que se omite
   function motivo(ruta, m) {
     const p = ruta.split('/'), dirs = p.slice(0, -1), nombre = p[p.length - 1];
@@ -93,7 +103,9 @@
     if (m.d && m.d < 60) return 'sample';
     if (!m.d && /(one[ _.-]?shot|[^a-z]loop[^a-z])/.test(plano(nombre))) return 'sample';
     if (dirs.some(deInstrumento) && (!m.d || m.d < 120)) return 'sample';
-    if (lleno(m.t) && lleno(m.a)) return '';
+    const completa = lleno(m.t, true) && lleno(m.a);
+    if (dirs.some(deDudosa) && !(completa && m.d >= 120)) return 'sample';
+    if (completa) return '';
     return esMia(ruta) || esMia(m.a) || esMia(m.t) ? '' : 'datos';
   }
   const API = { leerDatos, motivo, deSamples, esMia, lleno };

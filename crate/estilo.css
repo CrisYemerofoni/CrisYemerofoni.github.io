@@ -3,7 +3,8 @@
 :root{--fondo:#141114;--capa:#241F24;--alta:#3A3239;--raya:#332D32;--borde:#7A7278;--tinta:#F4EEF1;--suave:#CFC7CC;--gris:#B9B1B6;--luna:#ECCA16;--verde:#1FB36B}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html{background:var(--fondo);scrollbar-color:#5A5158 transparent}
+html{background:var(--fondo)}
+*{scrollbar-width:thin;scrollbar-color:#5A5158 transparent}
 body{margin:0;background:var(--fondo);color:var(--tinta);font:500 16px/1.35 "Hanken Grotesk",system-ui,sans-serif}
 h1,h2,p,ol{margin:0;padding:0}
 ol{list-style:none}
@@ -54,7 +55,7 @@ input[type=range]{accent-color:var(--luna);height:28px;cursor:pointer;margin:0;m
 #listas button:hover{background:var(--capa)}
 #listas button[aria-current]{background:var(--alta)}
 #listas button.suena b{color:var(--luna)}
-.listas>.linea{margin:14px 0 0 12px}
+.listas>.linea{margin:12px 0 0 12px;white-space:normal;max-width:calc(100% - 12px)}
 main{grid-area:centro;overflow-y:auto;padding:12px 32px 32px;min-width:0;position:relative}
 .abierta{display:flex;align-items:center;gap:20px;margin-bottom:20px}
 .abierta>div{flex:1;min-width:0}
@@ -118,7 +119,7 @@ li:hover>.toca .num svg{display:block}
 .avance span{min-width:36px}.avance span:last-child{text-align:right}
 .extra{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
 .vol input{width:96px;display:block}
-.abajo{display:none}
+.abajo,.chico{display:none}
 #menu{position:fixed;z-index:9;min-width:236px;max-width:320px;max-height:70vh;overflow-y:auto;background:#2E282E;border:1px solid #574E55;border-radius:14px;padding:6px;box-shadow:0 14px 40px #0009}
 #menu button{display:block;width:100%;text-align:left;border-radius:9px;padding:0 14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #menu button:hover,#menu button:focus{background:#453C44;outline:none}
@@ -165,7 +166,7 @@ dialog .fila-botones{justify-content:flex-end;margin-top:18px}
  .abierta{gap:14px}
  .repro{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));z-index:4;display:grid;grid-template:"pista mandos" "avance avance"/minmax(0,1fr) auto;gap:0 8px;padding:8px 12px 0}
  .medio{display:contents}.pista{grid-area:pista}.mandos{grid-area:mandos;gap:4px}.avance{grid-area:avance;font-size:14px}
- #mezclar,.extra{display:none}
+ #mezclar,.extra{display:none}.chico{display:grid}
  #aluna{width:48px;height:52px}
  .abajo{position:fixed;left:0;right:0;bottom:0;z-index:4;display:grid;grid-template-columns:repeat(3,1fr);background:#1A161A;padding-bottom:env(safe-area-inset-bottom)}
  .abajo button{height:58px;border-radius:0;color:var(--gris)}

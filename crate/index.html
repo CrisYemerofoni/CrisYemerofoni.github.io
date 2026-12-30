@@ -10,7 +10,7 @@
 <title>Crate</title>
 <link rel="icon" href="moon_logo.png">
 <link rel="preload" href="titulos.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="estilo.css?v=5">
+<link rel="stylesheet" href="estilo.css?v=7">
 </head>
 <body data-vista="lista">
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
@@ -37,6 +37,7 @@
   <nav class="listas" aria-label="Tus listas">
     <div id="listas"></div>
     <button type="button" id="nueva" class="linea">Nueva lista</button>
+    <button type="button" id="spotify" class="linea">Traer de Spotify</button><input id="spfile" type="file" accept=".zip,.json,.csv" multiple hidden>
     <button type="button" id="abrircarpetas" class="linea">Tus carpetas</button>
   </nav>
 
@@ -70,12 +71,12 @@
         <circle cx="400" cy="400" r="349" fill="none" stroke="#3B343A" stroke-width="2"/><image href="moon_face.png" width="800" height="800"/>
       </svg>
       <h1 id="t2"></h1><p id="a2"></p>
-      <div class="fila-botones"><button type="button" class="no linea">Descartar</button><button type="button" class="si verde" aria-pressed="false">Me la quedo</button></div>
+      <div class="fila-botones"><button type="button" class="no linea">Descartar</button><button type="button" class="si verde" aria-pressed="false">Me la quedo</button><button type="button" class="icono azar chico" aria-pressed="false" aria-label="Al azar"><svg aria-hidden="true"><use href="#i-azar"/></svg></button></div>
     </section>
 
     <section id="v-carpetas" class="vista" hidden>
       <h1>Tus carpetas</h1>
-      <p id="cinfo">Conecta tu música y tus promos. Los archivos se quedan en tu compu. En tu biblioteca solo entran rolas con artista y título: los samples y one shots se omiten, y lo de YemeroFoni entra siempre.</p>
+      <p id="cinfo">Conecta tu música y tus promos. Los archivos se quedan en tu compu. En tu biblioteca solo entran rolas con artista y título: tu carpeta de Ableton, los samples y los stems se omiten. Lo tuyo de YemeroFoni entra aunque le falten datos.</p>
       <div id="carpetas"></div>
     </section>
   </main>
@@ -95,7 +96,7 @@
     </div>
     <div class="medio">
       <div class="mandos">
-        <button type="button" id="mezclar" class="icono" aria-pressed="false" aria-label="Al azar"><svg aria-hidden="true"><use href="#i-azar"/></svg></button>
+        <button type="button" id="mezclar" class="icono azar" aria-pressed="false" aria-label="Al azar"><svg aria-hidden="true"><use href="#i-azar"/></svg></button>
         <button type="button" id="ant" class="icono" aria-label="Rola anterior"><svg aria-hidden="true"><use href="#i-ant"/></svg></button>
         <button type="button" id="play" class="redondo" aria-label="Reproducir"><svg aria-hidden="true"><use id="icono" href="#i-play"/></svg></button>
         <button type="button" id="sig" class="icono" aria-label="Rola siguiente"><svg aria-hidden="true"><use href="#i-sig"/></svg></button>
@@ -121,9 +122,9 @@
 <dialog id="dlg" aria-labelledby="dt"><form method="dialog"><h2 id="dt"></h2><div id="dtxt"></div><label for="dcampo" id="detiqueta"></label><input id="dcampo" autocomplete="off" spellcheck="false" required><div class="fila-botones"><button type="button" id="dno" class="linea">Cancelar</button><button type="submit" id="dsi" class="amarillo"></button></div></form></dialog>
 <div id="nota" class="nota" role="status" hidden><span></span><button type="button" hidden>Deshacer</button></div>
 <noscript>Crate necesita JavaScript para reproducir.</noscript>
-<script src="listas.js?v=5"></script>
-<script src="core.js?v=5"></script>
-<script src="datos.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="listas.js?v=7"></script>
+<script src="core.js?v=7"></script>
+<script src="datos.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

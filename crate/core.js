@@ -52,6 +52,28 @@
     return mejor;
   }
 
+  // Un video sirve si trae el mismo titulo y artista, y no es otra version
+  const OTRA = /\b(cover|karaoke|nightcore|slowed|sped up|8d|reaction|tutorial|lyrics? video by|full album|dj set|live at|en vivo|loop|1 hour|teaser|preview|snippet)\b/;
+  function sirveVideo(r, titulo, canal) {
+    const v = ' ' + limpio(titulo) + ' ', todo = v + limpio(canal) + ' ', t = palabras(String(r.t).replace(FEAT, ' ').replace(/\s+-\s+(\d{4} )?(remaster(ed)?|original mix|radio edit|edit|mono|stereo).*$/i, ' ')), pide = limpio(r.t + ' ' + r.a);
+    if (!t.length || !t.every((w) => v.includes(' ' + w + ' '))) return false;
+    const junto = todo.replace(/ /g, ''), q = artistas(r.a); if (q.length && !q.some((a) => a.every((w) => todo.includes(' ' + w + ' ')) || junto.includes(a.join('')))) return false;
+    if (OTRA.test(v) && !OTRA.test(pide)) return false;
+    return ![...versiones(titulo)].some((x) => x !== 'mix' && x !== 'remaster' && x !== 'version' && !pide.includes(x));
+  }
+  // Tus playlists, del archivo de datos que entrega Spotify (o un csv con titulo y artista)
+  function leerSpotify(nombre, txt) {
+    const sal = [], mete = (n, rolas) => { rolas = rolas.filter((r) => r.t && r.a); if (rolas.length) sal.push({ nombre: String(n || 'Playlist').slice(0, 80), rolas }); };
+    if (/\.csv$/i.test(nombre)) {
+      const f = [[]]; let c = '', d = false; for (let i = 0; i < txt.length; i++) { const x = txt[i]; if (d) { if (x === '"') { if (txt[i + 1] === '"') { c += x; i++; } else d = false; } else c += x; } else if (x === '"') d = true; else if (x === ',' || x === '\n') { f[f.length - 1].push(c.replace(/\r$/, '')); c = ''; if (x === '\n') f.push([]); } else c += x; } f[f.length - 1].push(c.replace(/\r$/, ''));
+      const h = f[0].map((x) => norm(x)), t = h.findIndex((x) => /^(track name|title|titulo|name|song)$/.test(x)), a = h.findIndex((x) => /^(artist name s|artist names?|artists?|artista)$/.test(x)); if (t >= 0 && a >= 0) mete(nombre.replace(/^.*\//, '').replace(/\.csv$/i, '').replace(/_/g, ' '), f.slice(1).map((x) => ({ a: (x[a] || '').replace(/;/g, ', '), t: x[t] || '', d: 0 }))); return sal;
+    }
+    let j; try { j = JSON.parse(txt); } catch (e) { return sal; }
+    if (Array.isArray(j.playlists)) for (const p of j.playlists) mete(p && p.name, ((p && p.items) || []).map((x) => x && x.track).filter(Boolean).map((x) => ({ a: String(x.artistName || ''), t: String(x.trackName || ''), d: 0 })));
+    else if (Array.isArray(j.tracks) && j.tracks.some((x) => x && x.track && x.artist)) mete('Me gusta de Spotify', j.tracks.map((x) => ({ a: String((x && x.artist) || ''), t: String((x && x.track) || ''), d: 0 })));
+    return sal;
+  }
+
   function idYoutube(u) {
     const h = u.hostname.replace(/^(www|m|music)\./, '');
     let v = '';
@@ -102,7 +124,7 @@
     if (r.sc) s.push({ tipo: 'soundcloud', ref: r.sc });
     return s;
   }
-  const NOMBRE = { archivo: 'Tu archivo', youtube: 'YouTube', soundcloud: 'SoundCloud' };
+  const NOMBRE = { archivo: 'Tu archivo', youtube: 'YouTube', soundcloud: 'SoundCloud', busca: 'YouTube' };
   function tiempo(s) { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + x : m + ':' + x; }
   // Parte iluminada de la luna, de creciente (0) a llena (1)
   function luz(p) {
@@ -156,9 +178,9 @@
     saltar() {
       const primera = this.rola; let j = this.i, n = 0;
       // Si varias con fuente fallan seguidas, el problema es el servicio: regresa a la primera y avisa
-      if (this.lista.length) {
+      if (this.lista.length && this.lista[0].tipo !== 'busca') {
         this.racha = this.racha || { i: this.i, n: 0 };
-        if (++this.racha.n >= 4) { for (let x = this.racha.i; x <= this.i; x++) this.malas.delete(clave(this.cola[x])); this.i = this.racha.i; this.racha = null; this.seguidas = 0; this.estado = 'caido'; this.aviso('caido'); return; }
+        if (++this.racha.n >= 4) { this.caidoDe = this.lista[0].tipo; for (let x = this.racha.i; x <= this.i; x++) this.malas.delete(clave(this.cola[x])); this.i = this.racha.i; this.racha = null; this.seguidas = 0; this.estado = 'caido'; this.aviso('caido'); return; }
       }
       do { this.malas.set(clave(this.cola[j]), true); this.seguidas++; n++; j++; }
       while (j < this.cola.length && this.seguidas < this.cola.length && !this.fuentesDe(this.cola[j]).length && !this.permiso(this.cola[j]));
@@ -209,6 +231,6 @@
     if (c.tipo === 'sowt') out.set(src, 44); else for (let i = 0; i < total; i += b) for (let j = 0; j < b; j++) out[44 + i + j] = src[i + b - 1 - j];
     return out.buffer;
   }
-  const API = { norm, limpio, indexar, buscarArchivo, leerPegado, clave, fuentes, NOMBRE, tiempo, luz, Motor, aiffAWav };
+  const API = { norm, limpio, indexar, buscarArchivo, leerPegado, sirveVideo, leerSpotify, clave, fuentes, NOMBRE, tiempo, luz, Motor, aiffAWav };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Crate = API;
 })(typeof window !== 'undefined' ? window : globalThis);

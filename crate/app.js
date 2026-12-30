@@ -10,7 +10,7 @@
   let mem; try { mem = { ...base, ...JSON.parse(localStorage.getItem(LLAVE) || '{}') }; } catch (e) { mem = { ...base }; }
   const buena = (r) => r && typeof r === 'object' && typeof r.t === 'string' && typeof r.a === 'string';
   for (const x of ['quedo', 'fuera', 'agregadas']) mem[x] = Array.isArray(mem[x]) ? mem[x].filter(buena) : [];
-  const sanasMias = (m) => (Array.isArray(m) ? m : []).filter((l) => l && typeof l.id === 'string' && typeof l.nombre === 'string' && Array.isArray(l.rolas)).map((l) => ({ id: l.id, nombre: l.nombre, rolas: l.rolas.filter(buena) }));
+  const sanasMias = (m) => (Array.isArray(m) ? m : []).filter((l) => l && typeof l.id === 'string' && typeof l.nombre === 'string' && Array.isArray(l.rolas)).map((l) => ({ id: l.id, nombre: l.nombre, sp: !!l.sp, rolas: l.rolas.filter(buena) }));
   mem.mias = sanasMias(mem.mias); if (!Array.isArray(mem.incluir)) mem.incluir = [];
   mem.vol = Number.isFinite(mem.vol) ? Math.min(100, Math.max(0, mem.vol)) : 80;
   const lee = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, pon = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -33,11 +33,16 @@
     indice = todo.length ? C.indexar(todo) : null;
   };
   async function leerCarpeta(c) {
-    const lista = []; let malas = 0, saltadas = 0, ultimo = 0; const filtra = c.id === 'biblioteca', turno = c.turno = (c.turno || 0) + 1, sigue = () => c.turno === turno, primera = !c.archivos.length;
+    const lista = []; let malas = 0, saltadas = 0, proyectos = 0, ultimo = 0; const filtra = c.id === 'biblioteca', turno = c.turno = (c.turno || 0) + 1, sigue = () => c.turno === turno, primera = !c.archivos.length;
     c.estado = 'leyendo'; c.van = c.de = 0; pintarCarpetas();
     const avance = () => { if (Date.now() - ultimo > 400) { ultimo = Date.now(); pintarCarpetas(); } };
     const entrar = async (dir, ruta) => {
-      for await (const e of dir.values()) {
+      let hijos = dir.values();
+      if (filtra) { // El audio suelto de un proyecto de Ableton no es una rola terminada
+        hijos = []; for await (const e of dir.values()) hijos.push(e);
+        if (hijos.some((e) => e.kind === 'directory' && e.name === 'Ableton Project Info')) { proyectos++; return; }
+      }
+      for await (const e of hijos) {
         if (!sigue()) return; if (e.name.startsWith('.')) continue;
         if (e.kind === 'directory') { if (filtra && D.deSamples(e.name)) { saltadas++; continue; } try { await entrar(e, ruta + e.name + '/'); } catch (x) { malas++; } }
         else if (AUDIO.test(e.name)) { lista.push({ nombre: e.name, ruta: ruta + e.name, carpeta: c.id, h: e }); c.van = lista.length; avance(); }
@@ -50,31 +55,41 @@
     if (filtra) {
       // Lee los datos de cada archivo; lo ya leido se recuerda mientras el archivo no cambie
       let sabe = new Map(); try { sabe = new Map(await bdDo('readonly', (s) => s.get('datos')) || []); } catch (e) {}
+      const antes = new Map([...c.archivos, ...c.omitidas].map((f) => [f.ruta, f])); let fallos = 0, seFue = false, guardado = Date.now();
+      const recuerda = () => bdDo('readwrite', (s) => s.put([...new Map([...sabe, ...nuevo])], 'datos')).catch(() => {});
       const nuevo = new Map(), res = new Array(lista.length); let i = 0, hechas = 0; c.de = lista.length; c.van = 0;
-      const publica = () => { si = []; no = []; cortas = 0; for (const f of res) { if (!f) continue; if (f.motivo === 'sample') cortas++; else (f.motivo ? no : si).push(f); } c.archivos = si; c.omitidas = no; c.cortas = cortas; armarIndice(); };
+      const publica = () => { si = []; no = []; cortas = 0; c.iguales = 0; const ya = new Set();
+        for (const f of res) {
+          if (!f) continue; if (f.motivo === 'sample') { cortas++; continue; } if (f.motivo) { no.push(f); continue; }
+          if (f.a && f.t && f.d) { const k = C.norm(f.a) + '|' + C.norm(f.t), d = Math.round(f.d); if ([d - 1, d, d + 1].some((x) => ya.has(k + x))) { c.iguales++; continue; } ya.add(k + d); } // misma rola en dos carpetas
+          si.push(f);
+        } c.archivos = si; c.omitidas = no; c.cortas = cortas; armarIndice(); };
       const obrero = async () => {
-        while (i < lista.length && sigue()) {
+        while (i < lista.length && sigue() && !seFue) {
           const n = i++, f = lista[n]; let m = { t: '', a: '', d: 0 };
-          try { const x = await f.h.getFile(), firma = x.size + '.' + x.lastModified, v = sabe.get(f.ruta); m = v && v[0] === firma ? v[1] : await D.leerDatos(x); nuevo.set(f.ruta, [firma, { t: m.t, a: m.a, g: m.g, d: m.d }]); } catch (e) {}
+          try { const x = await f.h.getFile(), firma = x.size + '.' + x.lastModified, v = sabe.get(f.ruta); m = v && v[0] === firma ? v[1] : await D.leerDatos(x); nuevo.set(f.ruta, [firma, { t: m.t, a: m.a, g: m.g, d: m.d }]); }
+          catch (e) { fallos++; if (!seFue && !await existe(c)) seFue = true; if (antes.has(f.ruta)) res[n] = antes.get(f.ruta); hechas++; continue; } // no se pudo abrir: se queda como estaba
           let mot = D.motivo(f.ruta, m); if (mem.incluir.includes(f.ruta)) mot = '';
-          const x = { nombre: f.nombre, ruta: f.ruta, carpeta: c.id, d: m.d || 0 }; if (D.lleno(m.t)) x.t = m.t; if (D.lleno(m.a)) x.a = m.a; if (mot) x.motivo = mot; else if (!x.a && D.esMia(f.ruta)) x.a = 'YemeroFoni'; res[n] = x;
+          const x = { nombre: f.nombre, ruta: f.ruta, carpeta: c.id, d: m.d || 0 }; if (D.lleno(m.t, true)) x.t = m.t; if (D.lleno(m.a)) x.a = m.a; if (mot) x.motivo = mot; else if (!x.a && D.esMia(f.ruta)) x.a = 'YemeroFoni'; res[n] = x;
           c.van = ++hechas; avance(); if (primera && hechas % 3000 === 0) { publica(); pintarTodo(); }
+          if (Date.now() - guardado > 15000) { guardado = Date.now(); recuerda(); } // si cierras a la mitad, no empieza de cero
         }
       };
-      await Promise.all(Array.from({ length: 8 }, obrero)); if (!sigue()) return; publica(); c.saltadas = saltadas;
-      bdDo('readwrite', (s) => s.put([...nuevo], 'datos')).catch(() => {});
+      await Promise.all(Array.from({ length: 8 }, obrero)); if (!sigue()) return; recuerda();
+      if (seFue) { if (primera) publica(); c.estado = 'perdida'; c.leida = 0; pintarTodo(); guardarCarpeta(c); nota('Perdí la carpeta de ' + c.titulo + ' mientras la leía. Lo que ya tenía sigue igual', () => permiso(c), 'Reintentar'); return; }
+      malas += fallos; publica(); c.saltadas = saltadas; c.proyectos = proyectos;
     } else c.archivos = lista.map((f) => ({ nombre: f.nombre, ruta: f.ruta, carpeta: f.carpeta }));
     c.estado = 'lista'; armarIndice(); pintarTodo();
-    if (malas) nota(malas === 1 ? 'Una subcarpeta no se pudo leer' : malas + ' subcarpetas no se pudieron leer');
-    guardarCarpeta(c, Date.now());
+    if (malas) nota((malas === 1 ? '1 archivo o carpeta no se pudo' : malas.toLocaleString('es-MX') + ' archivos o carpetas no se pudieron') + ' leer. Lo intento otra vez cuando abras Crate');
+    if (malas) c.leida = 0; guardarCarpeta(c, malas ? 0 : Date.now());
   }
-  const guardarCarpeta = (c, leida) => { if (leida) c.leida = leida; const corta = (f) => { const x = { ...f }; delete x.n; return x; }; bdDo('readwrite', (s) => s.put({ v: 2, dir: c.dir, leida: c.leida, archivos: c.archivos.map(corta), omitidas: c.omitidas.map(corta), cortas: c.cortas, saltadas: c.saltadas }, c.id)).catch(() => {}); };
+  const guardarCarpeta = (c, leida) => { if (leida) c.leida = leida; const corta = (f) => { const x = { ...f }; delete x.n; return x; }; bdDo('readwrite', (s) => s.put({ v: 3, dir: c.dir, leida: c.leida, archivos: c.archivos.map(corta), omitidas: c.omitidas.map(corta), cortas: c.cortas, saltadas: c.saltadas, proyectos: c.proyectos, iguales: c.iguales }, c.id)).catch(() => {}); };
   // Omitida por falta de datos, pero si es una rola
   function incluir(r) { const c = carpetas.biblioteca, i = c.omitidas.findIndex((f) => f.ruta === r.archivo); if (i < 0) return; const f = { ...c.omitidas[i] }; delete f.motivo; c.omitidas = c.omitidas.filter((x, n) => n !== i); c.archivos = [...c.archivos, f]; mem.incluir.push(f.ruta); guardar(); guardarCarpeta(c); armarIndice(); pintarTodo(); nota('"' + r.t + '" ya está en tu biblioteca'); }
   async function conectar(c) {
     if (!window.showDirectoryPicker) { nota('Para usar tu música abre Crate en Chrome o Edge en tu compu'); return; }
-    let dir; try { dir = await window.showDirectoryPicker({ id: 'crate-' + c.id, mode: 'read' }); } catch (e) { if (e.name !== 'AbortError') nota('El navegador no dejó abrir esa carpeta'); return; }
-    c.dir = dir; c.archivos = []; c.omitidas = []; await leerCarpeta(c); if (motor.estado === 'permiso' && motor.lista) motor.ir(motor.i);
+    let dir; try { dir = await window.showDirectoryPicker({ id: 'crate-' + c.id, mode: 'read', ...(c.id === 'biblioteca' ? { startIn: 'music' } : {}) }); } catch (e) { if (e.name !== 'AbortError') nota('El navegador no dejó abrir esa carpeta'); return; }
+    c.dir = dir; c.archivos = []; c.omitidas = []; c.leida = 0; guardarCarpeta(c); await leerCarpeta(c); if (motor.estado === 'permiso' && motor.lista) motor.ir(motor.i);
   }
   // Chrome solo pregunta despues de un clic; si no hubo clic se ofrece el boton
   async function permiso(c, sigue) {
@@ -95,7 +110,7 @@
     for (const c of Object.values(carpetas)) {
       let g; try { g = await bdDo('readonly', (s) => s.get(c.id)); } catch (e) { continue; }
       if (!g || !g.dir) continue;
-      c.dir = g.dir; const vale = g.v === 2 || c.id === 'promos'; if (vale) Object.assign(c, { archivos: g.archivos || [], omitidas: g.omitidas || [], cortas: g.cortas || 0, saltadas: g.saltadas || 0, leida: g.leida || 0 });
+      c.dir = g.dir; Object.assign(c, { archivos: g.archivos || [], omitidas: g.omitidas || [], cortas: g.cortas || 0, saltadas: g.saltadas || 0, proyectos: g.proyectos || 0, iguales: g.iguales || 0, leida: g.v === 3 ? g.leida || 0 : 0 });
       let p = 'prompt'; try { p = await c.dir.queryPermission({ mode: 'read' }); } catch (e) {}
       c.estado = p === 'granted' ? 'lista' : 'pide';
       if (p === 'granted') { armarIndice(); refrescar(c); }
@@ -203,7 +218,8 @@
   }
   function listas() {
     const l = []; if (carpetas.biblioteca.archivos.length) l.push({ id: 'biblioteca', nombre: 'Tu biblioteca', grupo: 'Tuyas', rolas: biblioteca() });
-    l.push({ id: 'quedo', nombre: 'Me la quedo', grupo: 'Tuyas', rolas: mem.quedo }, ...mem.mias.map((x) => ({ ...x, grupo: 'Tuyas' })), { id: 'agregadas', nombre: 'Agregadas', grupo: 'Tuyas', rolas: mem.agregadas });
+    l.push({ id: 'quedo', nombre: 'Me la quedo', grupo: 'Tuyas', rolas: mem.quedo }, ...mem.mias.filter((x) => !x.sp).map((x) => ({ ...x, grupo: 'Tuyas' })), { id: 'agregadas', nombre: 'Agregadas', grupo: 'Tuyas', rolas: mem.agregadas });
+    for (const x of mem.mias) if (x.sp) l.push({ ...x, grupo: 'De Spotify' });
     for (const x of window.CRATE_LISTAS) l.push({ ...x, grupo: x.id === 'promos' ? 'Llegaron a tu correo' : 'Recomendadas por Muse', rolas: x.id === 'promos' ? promosDeCarpeta(x.rolas) : x.rolas });
     l.push({ id: 'fuera', nombre: 'Descartadas', grupo: 'Fuera', rolas: mem.fuera }); if (carpetas.biblioteca.omitidas.length) l.push({ id: 'omitidas', nombre: 'Sin datos', grupo: 'Fuera', rolas: omitidas() }); return l;
   }
@@ -212,11 +228,15 @@
   const abc = new Intl.Collator('es', { sensitivity: 'base', numeric: true }), biblioteca = deUna(() => carpetas.biblioteca.archivos, abc), omitidas = deUna(() => carpetas.biblioteca.omitidas, abc);
   const claves = (l) => new Set(l.map(C.clave));
   const lista = (id) => { const t = listas(); return t.find((x) => x.id === id) || t.find((x) => x.id === 'red-axes'); };
-  const sonables = (l) => { if (l.id === 'fuera') return l.rolas; const f = claves(mem.fuera); return l.rolas.filter((r) => !f.has(C.clave(r))); };
+  const sonables = (l) => { if (l.id === 'fuera') return l.rolas; if (!mem.fuera.length) return l.rolas; const f = claves(mem.fuera); return l.rolas.filter((r) => !f.has(C.clave(r))); };
 
   // ---------- Motor ----------
-  const fuentesDe = (r) => C.fuentes(r, indice).filter((f) => f.tipo !== 'archivo' || (carpetas[f.ref.carpeta] && !noAbre(carpetas[f.ref.carpeta]) && carpetas[f.ref.carpeta].dir));
-  const motor = new C.Motor({ salidas: { archivo, youtube, soundcloud }, fuentesDe, enLinea: () => navigator.onLine !== false, permiso: (r) => !!cerrada(r), aviso });
+  const yt = { clave: '' };
+  // Rolas que solo traen nombre: el video encontrado se recuerda para no gastar otra búsqueda
+  const hallados = new Map(Object.entries(lee('crate-hallados') || {}));
+  const todasFuentes = (r) => { const f = C.fuentes(r, indice); if (f.length) return f; const h = hallados.get(C.clave(r)); return h ? [{ tipo: 'youtube', ref: h }] : h == null && yt.clave && r.t && r.a ? [{ tipo: 'busca', ref: r }] : []; };
+  const fuentesDe = (r) => todasFuentes(r).filter((f) => f.tipo !== 'archivo' || (carpetas[f.ref.carpeta] && !noAbre(carpetas[f.ref.carpeta]) && carpetas[f.ref.carpeta].dir));
+  const motor = new C.Motor({ salidas: { archivo, youtube, soundcloud, busca: { ...youtube, async sonar(r, e, vivo) { const id = await buscaUna(r); if (!vivo()) return; if (!id) { e.falla(); return; } await youtube.sonar(id, e, vivo); } } }, fuentesDe, enLinea: () => navigator.onLine !== false, permiso: (r) => !!cerrada(r), aviso });
   let ultimo = 0; // segundo por el que va la rola
   function aviso(q) {
     if (q === 'fuente' && motor.fuente.tipo === 'archivo') mostrar('archivo');
@@ -226,7 +246,7 @@
     if (q === 'salto') { const { primera, n } = motor.saltadas; nota(n === 1 ? 'No encontré de dónde sonar "' + primera.t + '". Sigo con la siguiente' : n + ' rolas no tienen de dónde sonar. Sigo con la que sí'); }
     if (q === 'cerradas') { const c = cerrada(motor.rola); nota('Salté rolas de ' + c.titulo + ' porque no la puedo abrir', () => permiso(c), c.estado === 'pide' ? 'Dar permiso' : 'Reintentar'); }
     if (q === 'permiso') { mostrar(''); const l = motor.lote, i = motor.i; permiso(cerrada(motor.rola), () => { if (motor.lote === l && motor.i === i && motor.estado === 'permiso') motor.ir(i); }); }
-    if (q === 'caido') { mem.rola = C.clave(motor.rola); guardar(); guardarCola(); nota('YouTube o SoundCloud no están respondiendo. Me quedé en esta rola: dale play para intentar otra vez'); }
+    if (q === 'caido') { mem.rola = C.clave(motor.rola); guardar(); guardarCola(); nota(motor.caidoDe === 'archivo' ? 'No encuentro los archivos de estas rolas. Presiona Actualizar en Tus carpetas' : 'YouTube o SoundCloud no están respondiendo. Me quedé en esta rola: dale play para intentar otra vez'); }
     if (q === 'atorado') nota('Ninguna rola de esta lista pudo sonar. Revisa tu internet o tus carpetas');
     if (q === 'sininternet' && ultimo > 5) retoma = { k: C.clave(motor.rola), s: ultimo };
     if (q === 'sininternet') nota('Sin internet. Retomo esta rola cuando vuelva');
@@ -271,11 +291,11 @@
   const rolasN = (n) => n === 1 ? '1 rola' : n.toLocaleString('es-MX') + ' rolas';
   // Una rola: tocarla la reproduce ahí mismo; los tres puntos (o clic derecho) abren sus opciones
   function fila(r, tocar, o = {}) {
-    const f = C.fuentes(r, indice)[0], k = C.clave(r), mala = motor.malas.has(k), ahora = o.ahora && motor.rola && C.clave(motor.rola) === k;
+    const f = todasFuentes(r)[0], k = C.clave(r), mala = motor.malas.has(k), ahora = o.ahora && motor.rola && C.clave(motor.rola) === k;
     const b = crear('button', { type: 'button', className: 'toca', onclick: () => ahora && motor.fuente ? motor.alternar() : tocar() },
       crear('span', { className: 'num' }, crear('i', { textContent: o.n || '' }), svg(ahora && ['suena', 'cargando'].includes(motor.estado) ? 'pausa' : 'play'), crear('img', { src: 'moon_logo.png', alt: '', width: 17, height: 22 })),
       crear('span', { className: 'n' }, crear('b', { textContent: r.t }), crear('span', { textContent: (r.a || 'Sin artista') + (o.de ? ' · ' + o.de : '') })),
-      crear('span', { className: 'f' + (f && f.tipo === 'archivo' ? ' mio' : ''), textContent: mala ? 'No sonó' : f ? C.NOMBRE[f.tipo] : 'Sin fuente' }),
+      crear('span', { className: 'f' + (f && f.tipo === 'archivo' ? ' mio' : ''), textContent: mala ? 'No sonó' : f ? (f.tipo === 'busca' ? 'Se busca' : C.NOMBRE[f.tipo]) : 'Sin fuente' }),
       crear('span', { className: 'd', textContent: r.d ? C.tiempo(r.d) : '' }));
     b.dataset.k = k; if (ahora) b.setAttribute('aria-current', 'true');
     const m = crear('button', { type: 'button', className: 'mas', onclick: (e) => { const c = m.getBoundingClientRect(); abrirMenu(opciones(r, o), c.right, c.bottom, m); } }, svg('mas'));
@@ -310,7 +330,7 @@
     const q = !!r && claves(mem.quedo).has(C.clave(r));
     document.querySelectorAll('.si').forEach((b) => { b.setAttribute('aria-pressed', String(q)); b.textContent = q ? 'En tu lista' : 'Me la quedo'; b.disabled = !r; });
     document.querySelectorAll('.no,#ant,#sig').forEach((b) => { b.disabled = !r; });
-    $('barra').disabled = !motor.fuente; $('mezclar').setAttribute('aria-pressed', String(mem.azar));
+    $('barra').disabled = !motor.fuente; document.querySelectorAll('.azar').forEach((b) => b.setAttribute('aria-pressed', String(mem.azar)));
     const sig = motor.cola.slice(motor.i + 1); $('cuantas').textContent = rolasN(sig.length) + (motor.nombre ? ', ' + motor.nombre : '');
     pon2($('lista'), sig.length ? sig.slice(0, 60).map((x, n) => fila(x, () => motor.ir(motor.cola.indexOf(x)), { cola: x })) : [crear('li', { className: 'vacio', textContent: 'No sigue nada. Agrega rolas desde sus tres puntos.' })]);
     reloj();
@@ -325,7 +345,7 @@
     const cont = []; let g = ''; const foco = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.lista : null;
     for (const x of todas) {
       if (x.grupo !== g) { g = x.grupo; cont.push(crear('h2', { textContent: g })); }
-      const b = crear('button', { type: 'button', className: motor.origen === x.id && motor.fuente ? 'suena' : '', onclick: () => ver('lista', x.id) }, crear('b', { textContent: x.nombre }), crear('span', { textContent: x.rolas.length.toLocaleString('es-MX') }));
+      const b = crear('button', { type: 'button', className: motor.origen === x.id && motor.fuente ? 'suena' : '', onclick: () => ver('lista', x.id) }, crear('b', { textContent: x.nombre }), crear('span', { textContent: sonables(x).length.toLocaleString('es-MX') }));
       b.dataset.lista = x.id; if (vista === 'lista' && x.id === abierta) b.setAttribute('aria-current', 'page'); cont.push(b);
     }
     $('listas').replaceChildren(...cont); if (foco) { const b = [...$('listas').querySelectorAll('button')].find((y) => y.dataset.lista === foco); if (b) b.focus({ preventScroll: true }); }
@@ -339,7 +359,7 @@
     pon2($('tabla'), v.length ? v.slice(0, topeTabla).map((r, i) => fila(r, () => tocarLista(l.id, i, true), { n: i + 1, lista: l, ahora: true })) : [crear('li', { className: 'vacio', textContent: VACIOS[l.id] || 'Esta lista está vacía. Guarda rolas aquí desde sus tres puntos.' })]);
     $('mastabla').hidden = v.length <= topeTabla;
   }
-  const resumen = (c) => { const x = [], m = (n) => n.toLocaleString('es-MX'); if (c.cortas) x.push(m(c.cortas) + (c.cortas === 1 ? ' sample o audio' : ' samples o audios') + ' de menos de un minuto'); if (c.saltadas) x.push(m(c.saltadas) + (c.saltadas === 1 ? ' carpeta' : ' carpetas') + ' de samples'); if (c.omitidas.length) x.push(m(c.omitidas.length) + ' sin artista o título (en la lista Sin datos)'); return x.length ? '. Omití ' + x.join(', ') : ''; };
+  const resumen = (c) => { const x = [], m = (n) => n.toLocaleString('es-MX'); if (c.cortas) x.push(m(c.cortas) + (c.cortas === 1 ? ' sample o audio' : ' samples o audios') + ' de menos de un minuto'); if (c.saltadas) x.push(m(c.saltadas) + (c.saltadas === 1 ? ' carpeta' : ' carpetas') + ' de Ableton, samples, stems o packs'); if (c.proyectos) x.push(m(c.proyectos) + (c.proyectos === 1 ? ' proyecto' : ' proyectos') + ' de Ableton'); if (c.iguales) x.push(m(c.iguales) + (c.iguales === 1 ? ' repetida' : ' repetidas')); if (c.omitidas.length) x.push(m(c.omitidas.length) + ' sin artista o título (en la lista Sin datos)'); return x.length ? '. Omití ' + x.join(', ') : ''; };
   function pintarCarpetas() {
     if (vista !== 'carpetas') return;
     $('carpetas').replaceChildren(...Object.values(carpetas).map((c) => {
@@ -350,8 +370,8 @@
     }));
   }
   function pintarTodo() {
-    pintarAhora(); const todas = listas(); if (vista === 'lista' && !todas.some((x) => x.id === abierta)) abierta = 'red-axes';
-    pintarListas(todas); if (vista === 'lista') pintarLista(todas.find((x) => x.id === abierta)); if (vista === 'buscar') pintarBusca(todas); pintarCarpetas();
+    pintarAhora(); const todas = listas(); 
+    pintarListas(todas); if (vista === 'lista') pintarLista(todas.find((x) => x.id === abierta) || todas.find((x) => x.id === 'red-axes')); if (vista === 'buscar') pintarBusca(todas); pintarCarpetas();
   }
   // Cambiar de vista nunca toca lo que suena. Atrás y adelante del navegador funcionan
   function ver(v, id, sinHistoria) {
@@ -385,11 +405,12 @@
   $('dno').onclick = () => $('dlg').close();
 
   function opciones(r, o) {
-    const k = C.clave(r), q = claves(mem.quedo).has(k), fuera = claves(mem.fuera).has(k), propia = o.lista && mem.mias.find((x) => x.id === o.lista.id), suelta = o.lista && o.lista.id === 'agregadas';
+    const k = C.clave(r), q = claves(mem.quedo).has(k), fuera = claves(mem.fuera).has(k), propia = o.lista && mem.mias.find((x) => x.id === o.lista.id), suelta = o.lista && o.lista.id === 'agregadas', ultima = mem.mias.find((x) => x.id === mem.ultima);
     return [
       ['Poner después', () => encolar([r], true)], ['Agregar a la cola', () => encolar([r])], o.cola && ['Quitar de la cola', () => { const i = motor.cola.indexOf(o.cola); if (i > motor.i) { motor.cola.splice(i, 1); guardarCola(); pintarTodo(); } }], '-',
       [q ? 'Quitar de Me la quedo' : 'Me la quedo', () => quedar(r)],
-      ['Guardar en una lista', null, () => [...mem.mias.map((l) => [l.nombre, () => guardarEn(l, r)]), mem.mias.length ? '-' : null, ['Nueva lista', () => nuevaLista(r)]]],
+      ultima && ultima !== propia && ['Guardar en ' + ultima.nombre, () => guardarEn(ultima, r)],
+      ['Guardar en una lista', null, () => [...mem.mias.filter((l) => !l.sp).map((l) => [l.nombre, () => guardarEn(l, r)]), mem.mias.length ? '-' : null, ['Nueva lista', () => nuevaLista(r)]]],
       propia && ['Quitar de esta lista', () => quitarDe(propia.rolas, r, propia.nombre)], o.lista && o.lista.id === 'omitidas' && ['Sí es una rola: incluirla', () => incluir(r)], suelta && ['Quitar de Agregadas', () => quitarDe(mem.agregadas, r, 'Agregadas')], '-',
       fuera ? ['Regresar a mis listas', () => { mem.fuera = mem.fuera.filter((x) => C.clave(x) !== k); guardar(); pintarTodo(); }] : ['Descartar', () => descartar(r)],
       ['Buscar en YouTube', () => open('https://www.youtube.com/results?search_query=' + encodeURIComponent((r.a + ' ' + r.t).trim()), '_blank', 'noopener')]
@@ -403,9 +424,9 @@
   }
   function quedar(r) { const k = C.clave(r); if (claves(mem.quedo).has(k)) mem.quedo = mem.quedo.filter((x) => C.clave(x) !== k); else { mem.quedo.unshift(limpia(r)); nota('"' + r.t + '" quedó en Me la quedo'); } guardar(); pintarTodo(); }
   const limpia = (r) => { const x = copia(r); delete x.manual; return x; };
-  function guardarEn(l, r) { l = mem.mias.find((x) => x.id === l.id); if (!l) return; if (claves(l.rolas).has(C.clave(r))) { nota('Ya estaba en ' + l.nombre); return; } l.rolas.push(limpia(r)); guardar(); pintarTodo(); nota('"' + r.t + '" en ' + l.nombre); }
+  function guardarEn(l, r) { l = mem.mias.find((x) => x.id === l.id); if (!l) return; if (claves(l.rolas).has(C.clave(r))) { nota('Ya estaba en ' + l.nombre); return; } l.rolas.push(limpia(r)); mem.ultima = l.id; guardar(); pintarTodo(); nota('"' + r.t + '" en ' + l.nombre); }
   function quitarDe(rolas, r, nombre) { const i = claveLista(rolas).indexOf(C.clave(r)); if (i < 0) return; const [x] = rolas.splice(i, 1); guardar(); pintarTodo(); nota('Quitada de ' + nombre, () => { rolas.splice(i, 0, x); guardar(); pintarTodo(); }); }
-  function nuevaLista(r) { pedir({ titulo: 'Nueva lista', etiqueta: 'Nombre', boton: 'Crear' }, (n) => { const l = { id: 'm' + Date.now().toString(36), nombre: n.slice(0, 80), rolas: r ? [limpia(r)] : [] }; mem.mias.push(l); guardar(); if (r) { pintarTodo(); nota('"' + r.t + '" en ' + l.nombre); } else ver('lista', l.id); }); }
+  function nuevaLista(r) { pedir({ titulo: 'Nueva lista', etiqueta: 'Nombre', boton: 'Crear' }, (n) => { const l = { id: 'm' + Date.now().toString(36), nombre: n.slice(0, 80), rolas: r ? [limpia(r)] : [] }; mem.mias.push(l); mem.ultima = l.id; guardar(); if (r) { pintarTodo(); nota('"' + r.t + '" en ' + l.nombre); } else ver('lista', l.id); }); }
   function opcionesLista() {
     const l = lista(abierta), m = mem.mias.find((x) => x.id === l.id), v = sonables(l);
     return [v.length && ['Reproducir al azar', () => { mem.azar = true; tocarLista(l.id); }], v.length && v.length <= 500 && ['Agregar todo a la cola', () => encolar(v)],
@@ -414,18 +435,20 @@
       !v.length && !m && ['Nueva lista', () => nuevaLista()]];
   }
   function descartar(r) {
-    const k = C.clave(r), actual = !!motor.rola && C.clave(motor.rola) === k, i = actual ? motor.i : motor.cola.findIndex((x, n) => n > motor.i && C.clave(x) === k), sonaba = ['suena', 'cargando'].includes(motor.estado), minuto = retoma ? retoma.s : ultimo, estabaEn = claveLista(mem.quedo).indexOf(k), lote = motor.lote, x = i >= 0 ? motor.cola[i] : null;
+    const k = C.clave(r), actual = !!motor.rola && C.clave(motor.rola) === k, i = motor.i, sonaba = ['suena', 'cargando'].includes(motor.estado), minuto = retoma ? retoma.s : ultimo, estabaEn = claveLista(mem.quedo).indexOf(k), lote = motor.lote, fuera = [];
     if (!claves(mem.fuera).has(k)) mem.fuera.unshift(limpia(r)); mem.quedo = mem.quedo.filter((y) => C.clave(y) !== k); guardar();
+    for (let j = motor.cola.length - 1; j > i; j--) if (C.clave(motor.cola[j]) === k) fuera.unshift([j, motor.cola.splice(j, 1)[0]]); // todas sus copias en la cola
     if (actual) {
-      motor.parar(); motor.cola.splice(i, 1);
-      if (!motor.cola.length) { motor.i = -1; motor.estado = 'quieto'; } else if (i >= motor.cola.length) { motor.i = motor.cola.length - 1; motor.estado = 'fin'; } else if (sonaba) motor.ir(i); else { motor.i = i; motor.estado = 'quieto'; }
-    } else if (x) motor.cola.splice(i, 1);
-    guardarCola(); pintarTodo();
+      motor.parar(); fuera.unshift([i, motor.cola.splice(i, 1)[0]]);
+      if (!motor.cola.length) { motor.i = -1; motor.estado = 'quieto'; } else if (i >= motor.cola.length) { motor.i = motor.cola.length - 1; motor.estado = 'fin'; } else if (sonaba) motor.ir(i); else motor.estado = 'quieto';
+    }
+    const largoDe = motor.cola; guardarCola(); pintarTodo();
     nota('Descartada: "' + r.t + '"', () => {
       mem.fuera = mem.fuera.filter((y) => C.clave(y) !== k); if (estabaEn >= 0 && !claves(mem.quedo).has(k)) mem.quedo.splice(estabaEn, 0, limpia(r)); guardar();
-      if (x && motor.lote === lote) {
-        const j = Math.min(i, motor.cola.length), vuelve = actual && (motor.i === i || motor.i < 0 || motor.estado === 'fin'); motor.cola.splice(j, 0, x);
-        if (vuelve) { motor.parar(); retoma = minuto > 5 ? { k, s: minuto } : null; if (sonaba) { motor.ir(j); return pintarTodo(); } motor.i = j; motor.estado = 'quieto'; } else if (j <= motor.i) motor.i++;
+      if (fuera.length && motor.lote === lote && motor.cola === largoDe) {
+        const vuelve = actual && (motor.i === i || motor.i < 0 || motor.estado === 'fin');
+        for (const [j, x] of fuera) { const p = Math.min(j, motor.cola.length); motor.cola.splice(p, 0, x); if (!vuelve && p <= motor.i) motor.i++; }
+        if (vuelve) { motor.parar(); motor.i = Math.min(i, motor.cola.length - 1); retoma = minuto > 5 ? { k, s: minuto } : null; if (sonaba) { motor.ir(motor.i); return pintarTodo(); } motor.estado = 'quieto'; }
         guardarCola();
       }
       pintarTodo();
@@ -434,14 +457,14 @@
 
   // ---------- Buscador ----------
   let q = '', encontradas = [], enBib = [], bibTexto = null, bibTextoDe = null;
-  const yt = { clave: lee('crate-google') || '', q: '', estado: '', rolas: [], guardado: new Map() };
+  Object.assign(yt, { clave: lee('crate-google') || '', q: '', estado: '', rolas: [], guardado: new Map() });
   function buscarAqui(todas) {
     const ps = C.norm(q).split(' ').filter(Boolean); encontradas = []; enBib = []; if (!ps.length) return;
-    const puntos = (n, t) => (C.norm(t).startsWith(ps[0]) ? 0 : 1) + (n.includes(ps.join(' ')) ? 0 : 2), ya = new Map();
-    for (const l of todas) { if (l.id === 'biblioteca' || l.id === 'omitidas') continue; for (const r of l.rolas) { const k = C.clave(r); if (ya.has(k)) continue; const n = C.norm(r.a + ' ' + r.t); if (ps.every((p) => n.includes(p))) { ya.set(k, 1); encontradas.push({ r, de: l.nombre, p: puntos(n, r.t) }); } } }
+    const no = claves(mem.fuera), puntos = (n, t) => (C.norm(t).startsWith(ps[0]) ? 0 : 1) + (n.includes(ps.join(' ')) ? 0 : 2), ya = new Map();
+    for (const l of todas) { if (l.id === 'biblioteca' || l.id === 'omitidas') continue; for (const r of l.rolas) { const k = C.clave(r); if (ya.has(k) || (l.id !== 'fuera' && no.has(k))) continue; const n = C.norm(r.a + ' ' + r.t); if (ps.every((p) => n.includes(p))) { ya.set(k, 1); encontradas.push({ r, de: l.id === 'fuera' ? 'Descartada' : l.nombre, p: puntos(n, r.t) }); } } }
     encontradas.sort((a, b) => a.p - b.p);
     const bib = carpetas.biblioteca.archivos.length ? biblioteca() : []; if (bibTextoDe !== bib) { bibTextoDe = bib; bibTexto = bib.map((r) => C.norm(r.a + ' ' + r.t)); }
-    for (let i = 0; i < bib.length; i++) if (ps.every((p) => bibTexto[i].includes(p))) enBib.push({ r: bib[i], p: puntos(bibTexto[i], bib[i].t) });
+    for (let i = 0; i < bib.length; i++) if (ps.every((p) => bibTexto[i].includes(p)) && !no.has(C.clave(bib[i]))) enBib.push({ r: bib[i], p: puntos(bibTexto[i], bib[i].t) });
     enBib.sort((a, b) => a.p - b.p);
   }
   function pintarBusca(todas) {
@@ -476,13 +499,48 @@
     if (yt.q !== mia) return; yt.estado = e; yt.rolas = rs; if (vista === 'buscar') pintarYT();
   }
   $('ytbuscar').onclick = buscarYT;
+  // Busca el video de una sola rola y solo acepta el que de verdad coincide
+  let sinCupo = 0;
+  async function buscaUna(r) {
+    const k = C.clave(r); if (hallados.has(k)) return hallados.get(k); if (Date.now() < sinCupo) return '';
+    try {
+      const j = await google('search', { part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: '8', regionCode: 'MX', q: r.a.split(',')[0] + ' ' + r.t });
+      const x = (j.items || []).find((y) => y.id && /^[\w-]{11}$/.test(y.id.videoId) && C.sirveVideo(r, texto(y.snippet.title), texto(y.snippet.channelTitle)));
+      hallados.set(k, x ? x.id.videoId : ''); pon('crate-hallados', Object.fromEntries(hallados)); return x ? x.id.videoId : '';
+    } catch (e) { sinCupo = Date.now() + 6e5; nota(e.message === 'limite' ? 'Se acabaron las 100 búsquedas de hoy. Las rolas que ya encontré siguen sonando' : e.message === 'clave' ? 'Google no aceptó tu clave. Cámbiala desde el buscador' : 'No pude buscar en YouTube'); return ''; }
+  }
+
+  // ---------- Playlists de Spotify ----------
+  // Un zip se abre aquí mismo, sin mandarlo a ningún lado
+  async function abrirZip(f) {
+    const b = new Uint8Array(await f.arrayBuffer()), d = new DataView(b.buffer), sal = []; let e = b.length - 22; while (e >= 0 && d.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('zip');
+    let p = d.getUint32(e + 16, true); for (let i = d.getUint16(e + 10, true); i > 0 && d.getUint32(p, true) === 0x02014b50; i--) {
+      const modo = d.getUint16(p + 10, true), largo = d.getUint32(p + 20, true), n = d.getUint16(p + 28, true), x = d.getUint16(p + 30, true), c = d.getUint16(p + 32, true), o = d.getUint32(p + 42, true), nombre = new TextDecoder().decode(b.subarray(p + 46, p + 46 + n)); p += 46 + n + x + c;
+      if (!esDeSpotify(nombre)) continue; const ini = o + 30 + d.getUint16(o + 26, true) + d.getUint16(o + 28, true), z = new Blob([b.subarray(ini, ini + largo)]);
+      sal.push([nombre, await (modo === 8 ? new Response(z.stream().pipeThrough(new DecompressionStream('deflate-raw'))) : new Response(z)).text()]);
+    }
+    return sal;
+  }
+  const esDeSpotify = (n) => /(^|\/)(playlist[^/]*\.json|yourlibrary[^/]*\.json|[^/]*\.csv)$/i.test(n) && !/__MACOSX/.test(n);
+  async function importar(archivos) {
+    const l = []; let mal = 0;
+    for (const f of archivos) { try { const partes = /\.zip$/i.test(f.name) ? await abrirZip(f) : [[f.name, await f.text()]]; for (const [n, t] of partes) l.push(...C.leerSpotify(n, t)); } catch (e) { mal++; } }
+    if (!l.length) { nota(mal ? 'No pude abrir ese archivo' : 'Ahí no vienen playlists. Busca Playlist1.json o el zip que te mandó Spotify'); return; }
+    let n = 0, propias = 0; const usados = new Set();
+    for (const x of l) {
+      const ya = new Set(), rolas = x.rolas.filter((r) => { const k = C.clave(r); if (ya.has(k)) return false; ya.add(k); return true; }); n += rolas.length; if (indice) propias += rolas.filter((r) => C.buscarArchivo(indice, r)).length;
+      const vieja = mem.mias.find((m) => m.sp && m.nombre === x.nombre && !usados.has(m.id)); if (vieja) { vieja.rolas = rolas; usados.add(vieja.id); } else { const id = 's' + Date.now().toString(36) + usados.size; usados.add(id); mem.mias.push({ id, nombre: x.nombre, sp: true, rolas }); }
+    }
+    guardar(); ver('lista', [...usados][0]); nota((l.length === 1 ? '1 playlist, ' : l.length + ' playlists, ') + rolasN(n) + (propias ? '. ' + propias.toLocaleString('es-MX') + ' ya están en tus archivos' : '') + (yt.clave ? '' : '. Para que suene el resto, activa la búsqueda en YouTube'), yt.clave ? null : () => $('ytclave').onclick(), 'Activar');
+  }
+  $('spotify').onclick = () => $('spfile').click(); $('spfile').onchange = () => { importar([...$('spfile').files]); $('spfile').value = ''; };
   $('ytclave').onclick = () => {
     const liga = (t, u) => crear('a', { textContent: t, href: u, target: '_blank', rel: 'noopener' });
     pedir({ titulo: 'Activar la búsqueda en YouTube', etiqueta: 'Tu clave', boton: 'Activar', tipo: 'password', texto: [crear('ol', {},
       crear('li', {}, 'Abre ', liga('YouTube Data API v3', 'https://console.cloud.google.com/apis/library/youtube.googleapis.com'), ' y presiona Habilitar.'),
       crear('li', {}, 'Entra a ', liga('Credenciales', 'https://console.cloud.google.com/apis/credentials'), ' y crea una clave de API.'),
       crear('li', {}, 'En sus restricciones elige Sitios web y pon ' + location.origin + '/*'),
-      crear('li', {}, 'Cópiala y pégala aquí. Se guarda solo en este navegador.'))] }, (v) => { yt.clave = v; pon('crate-google', v); yt.estado = ''; yt.q = ''; if (q) buscarYT(); else pintarTodo(); });
+      crear('li', {}, 'Cópiala y pégala aquí. Se guarda solo en este navegador.'))] }, (v) => { yt.clave = v; sinCupo = 0; pon('crate-google', v); yt.estado = ''; yt.q = ''; if (q) buscarYT(); else pintarTodo(); });
   };
   let antes = null, tBusca;
   $('texto').oninput = () => { clearTimeout(tBusca); tBusca = setTimeout(() => { q = $('texto').value.trim(); topeBib = 50; if (/https?:\/\//.test(q)) return; if (vista !== 'buscar') { if (!q) return; antes = [vista, abierta]; ver('buscar'); } else pintarBusca(); }, 110); };
@@ -494,7 +552,7 @@
     const { rolas, avisos } = C.leerPegado(s); if (!rolas.length) { nota(avisos[0] || 'No encontré links ahí'); return; }
     const ya = claves(mem.agregadas), k = new Set(claveLista(rolas)); for (const r of rolas) if (!ya.has(C.clave(r))) { mem.agregadas.push(copia(r)); ya.add(C.clave(r)); }
     mem.fuera = mem.fuera.filter((x) => !k.has(C.clave(x))); guardar(); $('texto').value = q = '';
-    const enCola = new Set(claveLista(motor.cola.slice(Math.max(0, motor.i)))), nuevas = ['fin', 'atorado'].includes(motor.estado) ? rolas : rolas.filter((r) => !enCola.has(C.clave(r))), sin = rolas.filter((r) => !C.fuentes(r, indice).length).length;
+    const enCola = new Set(claveLista(motor.cola.slice(Math.max(0, motor.i)))), nuevas = ['fin', 'atorado'].includes(motor.estado) ? rolas : rolas.filter((r) => !enCola.has(C.clave(r))), sin = rolas.filter((r) => !todasFuentes(r).length).length;
     if (nuevas.length) encolar(nuevas); ver('lista', 'agregadas');
     nota((nuevas.length ? rolasN(nuevas.length) + ' en Agregadas y en la cola' : 'Ya estaba en la cola') + (sin ? '. ' + (sin === 1 ? '1 no tiene' : sin + ' no tienen') + ' de dónde sonar' : '') + (avisos.length ? '. ' + avisos[0] + (avisos.length > 1 ? '. Tampoco pude con ' + (avisos.length === 2 ? 'otra línea' : 'otras ' + (avisos.length - 1) + ' líneas') : '') : ''));
   }
@@ -502,7 +560,14 @@
   // ---------- Acciones ----------
   $('play').onclick = () => { if (!motor.cola.length) tocarLista(abierta); else motor.alternar(); }; $('sig').onclick = () => motor.siguiente(); $('ant').onclick = () => motor.anterior();
   document.querySelectorAll('.si').forEach((b) => { b.onclick = () => { if (motor.rola) quedar(motor.rola); }; }); document.querySelectorAll('.no').forEach((b) => { b.onclick = () => { if (motor.rola) descartar(motor.rola); }; });
-  $('mezclar').onclick = () => { mem.azar = !mem.azar; guardar(); const pas = motor.cola.slice(0, motor.i + 1), resto = motor.cola.slice(motor.i + 1), manual = resto.filter((r) => r.manual); let sig = resto.filter((r) => !r.manual); if (mem.azar) sig = revolver(sig); else { const l = listas().find((x) => x.id === motor.origen), orden = new Map((l ? claveLista(l.rolas) : []).map((k, n) => [k, n])), pos = (r) => { const p = orden.get(C.clave(r)); return p == null ? 1e9 : p; }; sig = sig.map((r) => [pos(r), r]).sort((a, b) => a[0] - b[0]).map((x) => x[1]); } motor.cola = pas.concat(manual, sig); guardarCola(); pintarAhora(); };
+  // Azar revuelve la lista completa; al apagarlo sigue en orden desde la rola que suena
+  function azar() {
+    mem.azar = !mem.azar; guardar(); const r = motor.rola, l = listas().find((x) => x.id === motor.origen), todas = l ? sonables(l) : null, resto = motor.cola.slice(motor.i + 1), manual = resto.filter((x) => x.manual), i = todas && r ? claveLista(todas).indexOf(C.clave(r)) : -1;
+    if (i >= 0) { const c = todas.map(copia); c[i] = r; if (mem.azar) { c.splice(i, 1); motor.cola = [r, ...manual, ...revolver(c)]; motor.i = 0; } else { c.splice(i + 1, 0, ...manual); motor.cola = c; motor.i = i; } }
+    else if (mem.azar) motor.cola = [...motor.cola.slice(0, motor.i + 1), ...manual, ...revolver(resto.filter((x) => !x.manual))];
+    guardarCola(); pintarAhora();
+  }
+  document.querySelectorAll('.azar').forEach((x) => { x.onclick = azar; });
   function masTabla(foco) { const n = topeTabla; topeTabla += 200; pintarTodo(); if (foco) { const b = $('tabla').querySelector('li:nth-child(' + (n + 1) + ') button'); if (b) b.focus({ preventScroll: true }); } }
   $('mastabla').onclick = () => masTabla(true); $('masbib').onclick = () => { topeBib += 200; pintarBusca(); };
   if (window.IntersectionObserver) new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting) && !$('mastabla').hidden) masTabla(); }, { rootMargin: '600px' }).observe($('mastabla'));
@@ -521,6 +586,7 @@
     if (e.key === 'Tab') raton = false; if ($('dlg').open || !$('menu').hidden) return;
     if ((e.key === '/' && !e.target.closest('input')) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) { e.preventDefault(); if (chico.matches) ver('buscar'); $('texto').focus(); $('texto').select(); return; }
     if ((e.target.closest('input') && !(raton && e.target.type === 'range')) || e.ctrlKey || e.metaKey || e.altKey || (e.code === 'Space' && !raton && e.target.closest('button,a'))) return;
+    if (e.target.id === 'vol' && e.code !== 'Space') return;
     if (e.code === 'Space') { e.preventDefault(); $('play').onclick(); } else if (e.key === 'ArrowRight') { e.preventDefault(); motor.siguiente(); } else if (e.key === 'ArrowLeft') { e.preventDefault(); motor.anterior(); }
   });
   const canal = window.BroadcastChannel ? new BroadcastChannel('crate') : null; if (canal) canal.onmessage = () => { if (motor.estado === 'suena' || motor.estado === 'cargando') { motor.alternar(); nota('Pausé aquí porque Crate suena en otra pestaña'); } };
