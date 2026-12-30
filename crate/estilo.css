@@ -255,3 +255,8 @@ dialog .fila-botones{justify-content:flex-end;margin-top:18px}
 @media(max-width:760px){.abierta{gap:9px}}
 .portada.p1{background-color:#4A3F0C;background-image:url(luna-160.png);background-size:78%;background-position:center;background-repeat:no-repeat}.portada.p2{background-color:#12472E;background-image:url(luna-160.png);background-size:78%;background-position:center;background-repeat:no-repeat}@media(max-width:760px){.abierta h1{font-size:25px}#lport .portada{width:60px}}
 .cierre{display:block;font-size:14px;margin-top:4px}
+/* Ventanas medianas: el nombre de la lista manda y no se parte a media palabra */
+@media(min-width:761px) and (max-width:1240px){#lport .portada{width:88px}.abierta{gap:14px}.abierta h1{font-size:30px;overflow-wrap:break-word}main .f{display:none}}
+@media(min-width:761px) and (max-width:899px){#lport{display:none}.abierta{gap:10px;flex-wrap:wrap}.abierta .grande{width:52px;height:52px}.abierta>div:not(#lport){flex:1 1 100%;order:-1}.abierta .mas{margin-left:auto}}
+@media(max-width:379px){#lport{display:none}.abierta h1{overflow-wrap:break-word}}
+@media(min-width:761px) and (max-width:899px){.rolas .toca .num,#tabla [aria-label$="a la cola"]{display:none}}
