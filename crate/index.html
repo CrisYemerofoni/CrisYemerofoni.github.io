@@ -10,7 +10,7 @@
 <title>Crate</title>
 <link rel="icon" href="moon_logo.png">
 <link rel="preload" href="titulos.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="estilo.css?v=10">
+<link rel="stylesheet" href="estilo.css?v=11">
 </head>
 <body data-vista="lista">
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
@@ -26,11 +26,20 @@
   <symbol id="i-duerme" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M12 7v5.500l3.500 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></symbol>
   <symbol id="i-cola" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" d="M4 6h16M4 12h16M4 18h9"/></symbol>
   <symbol id="i-busca" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" d="M16 16l5 5M18 10.500a7.500 7.500 0 1 1-15 0 7.500 7.500 0 0 1 15 0z"/></symbol>
+  <symbol id="i-inicio" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/></symbol>
+  <symbol id="i-listas" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 5v14M9 5v14M14 5.500l5.500 13.500"/></symbol>
+  <symbol id="i-artista" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20c.8-3.600 3.800-5 7.500-5s6.700 1.400 7.500 5"/></symbol>
+  <symbol id="i-disco" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></symbol>
+  <symbol id="i-promo" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 6h16v12H4zM4.500 7l7.500 6 7.500-6"/></symbol>
+  <symbol id="i-nueva" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3"/></symbol>
+  <symbol id="i-pc" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 5h16v11H4zM9 20h6M12 16v4"/></symbol>
+  <symbol id="i-reloj" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.500 2"/></symbol>
+  <symbol id="i-baja" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 9l7 7 7-7"/></symbol>
 </defs></svg>
 
 <div id="app">
   <header class="arriba">
-    <div class="marca"><img src="moon_logo.png" alt="" width="31" height="40"><span>Crate</span></div>
+    <button type="button" class="marca" data-ir="inicio" aria-label="Crate, ir a Inicio"><img src="moon_logo.png" alt="" width="31" height="40"><span>Crate</span></button>
     <form id="busca" role="search">
       <svg aria-hidden="true"><use href="#i-busca"/></svg>
       <label class="oculto" for="texto">Buscar una rola o pegar links</label>
@@ -40,6 +49,7 @@
 
   <nav class="listas" aria-label="Tus listas">
     <h1 class="chicoh">Tus listas</h1>
+    <button type="button" class="irinicio" data-ir="inicio"><svg aria-hidden="true"><use href="#i-inicio"/></svg>Inicio</button>
     <div id="listas"></div>
     <button type="button" id="nueva" class="linea">Nueva lista</button>
     <button type="button" id="sabia" class="linea">Lista inteligente</button><button type="button" id="spotify" class="linea">Traer de Spotify</button><input id="spfile" type="file" accept=".zip,.json,.csv" multiple hidden>
@@ -72,6 +82,13 @@
     </section>
 
     <section id="v-inicio" class="vista" hidden>
+      <h1 id="saludo"></h1>
+      <nav id="accesos" class="accesos" aria-label="Ir a"></nav>
+      <div id="repisas"></div>
+    </section>
+
+    <section id="v-sonando" class="vista" hidden>
+      <button type="button" id="bajar" class="icono" aria-label="Cerrar y volver"><svg aria-hidden="true"><use href="#i-baja"/></svg></button>
       <svg class="luna" viewBox="30 0 740 800" aria-hidden="true">
         <circle cx="400" cy="400" r="349" fill="#222120"/><path id="luz2" fill="#F7E58A"/>
         <circle cx="400" cy="400" r="349" fill="none" stroke="#3B343A" stroke-width="2"/><image href="moon_face.png" width="800" height="800"/>
@@ -126,9 +143,9 @@
   </footer>
 
   <nav class="abajo" aria-label="Secciones">
-    <button type="button" data-ir="inicio">Inicio</button>
-    <button type="button" data-ir="buscar">Buscar</button>
-    <button type="button" data-ir="listas">Tus listas</button>
+    <button type="button" data-ir="inicio"><svg aria-hidden="true"><use href="#i-inicio"/></svg>Inicio</button>
+    <button type="button" data-ir="buscar"><svg aria-hidden="true"><use href="#i-busca"/></svg>Buscar</button>
+    <button type="button" data-ir="listas"><svg aria-hidden="true"><use href="#i-listas"/></svg>Tus listas</button>
   </nav>
 </div>
 
@@ -139,10 +156,10 @@
 <dialog id="dlg" aria-labelledby="dt"><form method="dialog"><h2 id="dt"></h2><div id="dtxt"></div><label for="dcampo" id="detiqueta"></label><input id="dcampo" autocomplete="off" spellcheck="false" required><div class="fila-botones"><button type="button" id="dno" class="linea">Cancelar</button><button type="submit" id="dsi" class="amarillo"></button></div></form></dialog>
 <div id="nota" class="nota" role="status" hidden><span></span><button type="button" hidden>Deshacer</button></div>
 <noscript>Crate necesita JavaScript para reproducir.</noscript>
-<script src="listas.js?v=10"></script>
-<script src="core.js?v=10"></script>
-<script src="datos.js?v=10"></script>
-<script src="servidor.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="listas.js?v=11"></script>
+<script src="core.js?v=11"></script>
+<script src="datos.js?v=11"></script>
+<script src="servidor.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

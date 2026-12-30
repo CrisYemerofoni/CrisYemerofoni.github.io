@@ -88,10 +88,10 @@ li:hover>.toca .num svg{display:block}
 #mastabla,#masbib{margin-top:14px}
 #ytinfo{color:var(--suave);margin-bottom:12px;max-width:62ch}
 #ry{margin-top:14px}
-#v-inicio{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px}
+#v-sonando{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px}
 .luna{height:min(52vh,480px);max-width:100%}
 #a2{font-size:20px;color:var(--suave)}
-#v-inicio .fila-botones{margin-top:10px}
+#v-sonando .fila-botones{margin-top:10px}
 .carpeta{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:14px 0;border-top:1px solid var(--raya);max-width:760px}
 #carpetas{margin-top:20px}
 .carpeta b{display:block;font-size:18px}
@@ -180,8 +180,8 @@ dialog .fila-botones{justify-content:flex-end;margin-top:18px}
  .listas{order:2;overflow:visible;padding:12px 8px 0}
  .cola{order:3;overflow:visible;padding:22px 12px 0;flex:none}
  .sincola #lado .cola{display:block}
- body:not([data-vista=buscar]) .arriba,body:not([data-vista=listas]) .listas,body[data-vista=listas] main,body:not([data-vista=inicio]) .cola{display:none!important}
- #v-inicio{min-height:0}
+ body:not([data-vista=buscar]) .arriba,body:not([data-vista=listas]) .listas,body[data-vista=listas] main,body:not([data-vista=sonando]) .cola{display:none!important}
+ #v-sonando{min-height:0}
  .luna{height:auto;width:min(62vw,270px)}
  .convideo .luna{width:min(40vw,160px)}
  #listas button{min-height:52px;font-size:18px}
@@ -208,3 +208,30 @@ dialog .fila-botones{justify-content:flex-end;margin-top:18px}
 #dlg2 input::placeholder{color:var(--gris);opacity:1}#fdice{min-height:1.5em;margin-top:14px;color:var(--luna)}
 .chicoh{display:none}
 @media(max-width:760px){body[data-vista=listas] .listas{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}.chicoh{display:block;width:100%;padding:0 8px;font-size:30px}.listas>.linea{order:1;margin:0;max-width:none}#listas{order:2;width:100%}}
+
+/* Inicio */
+.marca{color:inherit;padding:0;text-align:left}
+#v-sonando{position:relative}#bajar{position:absolute;left:0;top:0;color:var(--tinta)}#bajar svg{width:26px;height:26px}
+.irinicio{width:100%;padding:0 12px;border-radius:10px;display:flex;align-items:center;gap:12px;font-size:17px;margin-bottom:4px}.irinicio svg{width:22px;height:22px}.irinicio:hover{background:var(--capa)}.irinicio[aria-current]{background:var(--alta)}
+#saludo{font-size:clamp(30px,3vw,42px);margin-bottom:18px}
+.accesos{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.accesos button{display:flex;align-items:center;gap:14px;min-height:64px;padding:0 16px;border-radius:14px;background:var(--capa);text-align:left;min-width:0}
+.accesos button:hover{background:var(--alta)}.accesos svg{width:24px;height:24px;flex-shrink:0;color:var(--luna);fill:none}
+.accesos span{min-width:0;display:grid}.accesos b{font-weight:700;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.accesos small{color:var(--gris);font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.estante{margin-top:32px}.estante .cabeza{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;min-height:44px}
+.vertodo{color:var(--suave);padding:0 4px;font-size:15px}.vertodo:hover{color:var(--luna)}
+.repisa{list-style:none;margin:0 -8px;padding:0 0 10px;display:flex;gap:4px;overflow-x:auto;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+.tarjeta{position:relative;flex:0 0 176px;scroll-snap-align:start}
+.abre{display:grid;width:100%;padding:8px;border-radius:14px;text-align:left;font-weight:500;align-content:start}
+.abre:hover{background:var(--capa)}
+.abre b{margin-top:10px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.abre>span:last-child{color:var(--gris);font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tarjeta.suena b{color:var(--luna)}
+.portada{position:relative;display:grid;place-items:center;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--alta)}
+.portada img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.portada svg{width:62%;height:62%}.portada circle{fill:#141114}.portada path{fill:var(--luna)}
+.portada.p1{background:var(--luna)}.portada.p1 circle{fill:#8F7A0B}.portada.p1 path{fill:#141114}.portada.p2{background:var(--verde)}.portada.p2 circle{fill:#12683F}.portada.p2 path{fill:#F7E58A}
+.toca-ya{position:absolute;right:16px;top:calc(100% - 118px);width:46px;height:46px;box-shadow:0 6px 18px #0008}
+@media(hover:hover){.toca-ya{opacity:0}.tarjeta:hover .toca-ya,.toca-ya:focus-visible,.tarjeta:focus-within .toca-ya,.tarjeta.suena .toca-ya{opacity:1}}
+.abajo svg{width:23px;height:23px;margin:0 auto 3px}.abajo button{font-size:14px}
+@media(max-width:760px){.irinicio{display:none!important}.accesos{grid-template-columns:1fr 1fr;gap:8px}.accesos button{padding:0 12px;gap:11px;min-height:58px}.accesos b{font-size:16px}.tarjeta{flex-basis:146px}.toca-ya{width:42px;height:42px;right:14px;top:92px}.estante{margin-top:24px}.estante h2{font-size:22px}#v-sonando{padding-top:8px}}
+@media(max-width:340px){.accesos small{display:none}}
+.estante .cabeza{padding:0}.portada svg{width:74%;height:74%}.portada circle{fill:#141114}.portada path{fill:#F7E58A}.portada.p1{background:#4A3F0C}.portada.p1 circle{fill:#141114}.portada.p1 path{fill:#F7E58A}.portada.p2{background:#12472E}.portada.p2 circle{fill:#141114}
