@@ -260,3 +260,15 @@ dialog .fila-botones{justify-content:flex-end;margin-top:18px}
 @media(min-width:761px) and (max-width:899px){#lport{display:none}.abierta{gap:10px;flex-wrap:wrap}.abierta .grande{width:52px;height:52px}.abierta>div:not(#lport){flex:1 1 100%;order:-1}.abierta .mas{margin-left:auto}}
 @media(max-width:379px){#lport{display:none}.abierta h1{overflow-wrap:break-word}}
 @media(min-width:761px) and (max-width:899px){.rolas .toca .num,#tabla [aria-label$="a la cola"]{display:none}}
+
+/* Descubrir */
+.descubre{display:flex;align-items:center;gap:12px;margin:0 0 18px;flex-wrap:wrap}
+#mezcla{flex:1 1 300px;display:flex;align-items:center;gap:16px;min-height:80px;padding:12px 20px;border-radius:16px;background:var(--luna);color:var(--fondo);text-align:left}
+#mezcla>span{flex:1;min-width:0}#mezcla b{display:block;font-size:20px;line-height:1.15}#mezcla small{display:block;font-size:14px;margin-top:4px;line-height:1.3}
+#mezcla img{flex:none}#mezcla svg{width:30px;height:30px;flex:none}
+.descubre .ritmo{min-height:48px}.ritmo[aria-pressed=true]{color:var(--luna)}
+.modos{display:flex;flex-wrap:wrap;gap:0 4px}.modos .ritmo{padding:0 10px;color:var(--gris)}.modos .ritmo[aria-pressed=true]{color:var(--luna)}
+.nueva{font-style:normal;font-size:13px;font-weight:700;color:var(--luna);display:block;margin-top:2px}
+@media(max-width:760px){#mezcla{flex-basis:100%;min-height:72px;padding:10px 16px;gap:13px}#mezcla b{font-size:18px}}
+#mezcla img{box-sizing:content-box;width:26px;height:34px;padding:9px 13px;border-radius:50%;background:var(--fondo)}
+#azartodo .amarillo{background:none;color:var(--tinta);border:1px solid var(--borde)}#azartodo .amarillo svg{color:var(--luna)}

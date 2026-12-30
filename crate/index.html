@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://www.youtube.com">
 <link rel="preconnect" href="https://i.ytimg.com">
 <link rel="preload" href="titulos.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="estilo.css?v=15">
+<link rel="stylesheet" href="estilo.css?v=16">
 </head>
 <body data-vista="lista">
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
@@ -94,6 +94,7 @@
 
     <section id="v-inicio" class="vista" hidden>
       <div class="saluda"><h1 id="saludo"></h1><div id="azartodo"></div></div>
+      <div class="descubre"><button type="button" id="mezcla"><img src="moon_logo.png" alt="" width="34" height="44"><span><b>Tu música y nuevas</b><small>Tus rolas y, entre ellas, otras que no tienes</small></span><svg aria-hidden="true"><use href="#i-play"/></svg></button><button type="button" class="ritmo linea" aria-pressed="false" title="Cambiar cada cuántas entra una nueva"></button></div>
       <nav id="accesos" class="accesos" aria-label="Ir a"></nav>
       <div id="repisas"></div>
     </section>
@@ -125,7 +126,7 @@
     <div id="caja" class="caja" hidden><div id="cajayt" hidden><div id="yt"></div></div><div id="cajasc" hidden></div></div>
     <section class="cola" aria-label="Cola">
       <div class="cabeza"><h2>Sigue</h2><p id="cuantas"></p></div>
-      <button type="button" id="radio" class="vertodo" aria-pressed="true"></button>
+      <div class="modos"><button type="button" id="radio" class="vertodo" aria-pressed="true"></button><button type="button" class="ritmo vertodo" aria-pressed="false"></button></div>
       <ol id="lista" class="rolas corta"></ol>
     </section>
   </aside>
@@ -169,10 +170,11 @@
 <dialog id="dlg" aria-labelledby="dt"><form method="dialog"><h2 id="dt"></h2><div id="dtxt"></div><label for="dcampo" id="detiqueta"></label><input id="dcampo" autocomplete="off" spellcheck="false" required><div class="fila-botones"><button type="button" id="dno" class="linea">Cancelar</button><button type="submit" id="dsi" class="amarillo"></button></div></form></dialog>
 <div id="nota" class="nota" role="status" hidden><span></span><button type="button" hidden>Deshacer</button></div>
 <noscript>Crate necesita JavaScript para reproducir.</noscript>
-<script src="listas.js?v=15"></script>
-<script src="core.js?v=15"></script>
-<script src="datos.js?v=15"></script>
-<script src="servidor.js?v=15"></script>
-<script src="app.js?v=15"></script>
+<script src="listas.js?v=16"></script>
+<script src="core.js?v=16"></script>
+<script src="datos.js?v=16"></script>
+<script src="servidor.js?v=16"></script>
+<script src="descubre.js?v=16"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
