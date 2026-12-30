@@ -10,102 +10,120 @@
 <title>Crate</title>
 <link rel="icon" href="moon_logo.png">
 <link rel="preload" href="titulos.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="estilo.css?v=3">
+<link rel="stylesheet" href="estilo.css?v=5">
 </head>
-<body>
-<header class="barra">
-  <div class="marca"><img src="moon_logo.png" alt="" width="33" height="42"><span>Crate</span></div>
-  <nav aria-label="Secciones">
-    <button type="button" data-ver="escuchar" aria-current="page">Escuchar</button>
-    <button type="button" data-ver="musica">Mi música</button>
+<body data-vista="lista">
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+  <symbol id="i-play" viewBox="0 0 20 20"><path d="M5 2l13 8-13 8z"/></symbol>
+  <symbol id="i-pausa" viewBox="0 0 20 20"><path d="M4 2h4.500v16H4zM11.500 2H16v16h-4.500z"/></symbol>
+  <symbol id="i-ant" viewBox="0 0 20 20"><path d="M3 3h2.500v14H3zM17 3v14L7 10z"/></symbol>
+  <symbol id="i-sig" viewBox="0 0 20 20"><path d="M14.500 3H17v14h-2.500zM3 3l10 7-10 7z"/></symbol>
+  <symbol id="i-azar" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M3 6h3.500c5.500 0 5.500 12 11 12H21M3 18h3.500c2 0 3.200-1.500 4.200-3.500M14 9.200C15 7.400 16 6 17.500 6H21M18 3l3 3-3 3M18 15l3 3-3 3"/></symbol>
+  <symbol id="i-mas" viewBox="0 0 20 20"><circle cx="4" cy="10" r="1.800"/><circle cx="10" cy="10" r="1.800"/><circle cx="16" cy="10" r="1.800"/></symbol>
+  <symbol id="i-cola" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" d="M4 6h16M4 12h16M4 18h9"/></symbol>
+  <symbol id="i-busca" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" d="M16 16l5 5M18 10.500a7.500 7.500 0 1 1-15 0 7.500 7.500 0 0 1 15 0z"/></symbol>
+</defs></svg>
+
+<div id="app">
+  <header class="arriba">
+    <div class="marca"><img src="moon_logo.png" alt="" width="31" height="40"><span>Crate</span></div>
+    <form id="busca" role="search">
+      <svg aria-hidden="true"><use href="#i-busca"/></svg>
+      <label class="oculto" for="texto">Buscar una rola o pegar links</label>
+      <input id="texto" type="search" placeholder="Busca una rola o pega links" autocomplete="off" spellcheck="false" enterkeyhint="search">
+    </form>
+  </header>
+
+  <nav class="listas" aria-label="Tus listas">
+    <div id="listas"></div>
+    <button type="button" id="nueva" class="linea">Nueva lista</button>
+    <button type="button" id="abrircarpetas" class="linea">Tus carpetas</button>
   </nav>
-  <form id="pegar">
-    <label class="oculto" for="texto">Link o Artista - Rola</label>
-    <textarea id="texto" rows="1" placeholder="Link o Artista - Rola" autocomplete="off" spellcheck="false"></textarea>
-    <button type="submit" class="claro">Agregar</button>
-  </form>
-</header>
 
-<main>
-  <div id="escuchar" class="vista escuchar">
-    <section class="sonando" aria-label="Sonando">
-      <svg class="luna" viewBox="30 0 740 800" aria-hidden="true">
-        <circle cx="400" cy="400" r="349" fill="#241F24"/>
-        <path id="luz" fill="#F7E58A"/>
-        <circle cx="400" cy="400" r="349" fill="none" stroke="#3B343A" stroke-width="2"/>
-        <image href="moon_face.png" width="800" height="800"/>
-      </svg>
-      <div class="titulo">
-        <h1 id="t">Dale play</h1>
-        <p id="a">Red Axes, 27 rolas</p>
-      </div>
-      <div class="avance">
-        <span id="va">0:00</span>
-        <input id="barra" type="range" min="0" max="1000" value="0" step="1" aria-label="Avance de la rola" disabled>
-        <span id="dura">0:00</span>
-      </div>
-      <div class="mandos">
-        <div>
-          <button type="button" id="ant" class="redondo" aria-label="Rola anterior"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h2.500v14H3zM17 3v14L7 10z"/></svg></button>
-          <button type="button" id="play" class="redondo grande" aria-label="Reproducir"><svg viewBox="0 0 20 20" aria-hidden="true"><path id="icono" d="M5 2l13 8-13 8z"/></svg></button>
-          <button type="button" id="sig" class="redondo" aria-label="Rola siguiente"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M14.500 3H17v14h-2.500zM3 3l10 7-10 7z"/></svg></button>
-        </div>
-        <div>
-          <button type="button" id="no" class="linea">Descartar</button>
-          <button type="button" id="si" class="verde" aria-pressed="false">Me la quedo</button>
-        </div>
-      </div>
-    </section>
-
-    <section class="cola" aria-label="Cola">
-      <div class="fuente">
-        <div id="caja" class="caja">
-          <div id="cajayt" hidden><div id="yt"></div></div>
-          <div id="cajasc" hidden></div>
-          <p id="cajatxt">Aquí se ve el video cuando suena YouTube</p>
-        </div>
-        <div>
-          <p id="desde" role="status">Tu archivo va primero. Si no lo tienes, Crate usa YouTube o SoundCloud.</p>
-          <label class="vol">Volumen <input id="vol" type="range" min="0" max="100" value="80"></label>
-        </div>
-      </div>
-      <div class="mini" id="mini" hidden>
-        <p><b id="mt"></b><span id="ma"></span></p>
-        <button type="button" id="mplay" class="redondo" aria-label="Pausa"><svg viewBox="0 0 20 20" aria-hidden="true"><path id="micono" d="M5 2l13 8-13 8z"/></svg></button>
-        <button type="button" id="msig" class="redondo" aria-label="Rola siguiente"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M14.500 3H17v14h-2.500zM3 3l10 7-10 7z"/></svg></button>
-      </div>
-      <div class="cabeza">
-        <h2>Sigue</h2>
-        <p id="cuantas"></p>
-        <button type="button" id="mezclar" class="chico" aria-pressed="false">Al azar</button>
-      </div>
-      <ol id="lista"></ol>
-      <button type="button" id="mas" class="chico" hidden>Ver el resto</button>
-    </section>
-  </div>
-
-  <div id="musica" class="vista musica" hidden>
-    <aside aria-label="Listas"><div id="listas"></div></aside>
-    <section aria-label="Lista abierta">
+  <main id="centro">
+    <section id="v-lista" class="vista">
       <div class="abierta">
+        <button type="button" id="tocar" class="redondo grande" aria-label="Reproducir la lista"><svg aria-hidden="true"><use href="#i-play"/></svg></button>
         <div><h1 id="lt" tabindex="-1"></h1><p id="li"></p></div>
-        <button type="button" id="tocar" class="amarillo">Reproducir</button>
+        <button type="button" id="opclista" class="mas" aria-label="Opciones de esta lista" aria-haspopup="menu"><svg aria-hidden="true"><use href="#i-mas"/></svg></button>
       </div>
-      <ol id="tabla"></ol>
-      <button type="button" id="mastabla" class="chico" hidden>Ver más</button>
-      <div class="carpetas">
-        <h2>Tus carpetas</h2>
-        <p id="cinfo">Conecta tu música y tus promos. Los archivos se quedan en tu compu.</p>
-        <div id="carpetas"></div>
+      <ol id="tabla" class="rolas"></ol>
+      <button type="button" id="mastabla" class="linea" hidden>Ver más</button>
+    </section>
+
+    <section id="v-buscar" class="vista" hidden>
+      <h1 id="bt">Buscar</h1>
+      <p id="bnada" class="vacio"></p>
+      <div id="gl" hidden><h2>En tus listas</h2><ol id="rl" class="rolas"></ol></div>
+      <div id="gb" hidden><h2>En tu biblioteca</h2><ol id="rb" class="rolas"></ol><button type="button" id="masbib" class="linea" hidden>Ver más</button></div>
+      <div id="gy" hidden>
+        <h2>En YouTube</h2>
+        <p id="ytinfo" role="status"></p>
+        <div class="fila-botones"><button type="button" id="ytbuscar" class="claro"></button><a id="ytfuera" class="linea" target="_blank" rel="noopener">Abrir en YouTube</a><button type="button" id="ytclave" class="linea"></button></div>
+        <ol id="ry" class="rolas"></ol>
       </div>
     </section>
-  </div>
-</main>
 
+    <section id="v-inicio" class="vista" hidden>
+      <svg class="luna" viewBox="30 0 740 800" aria-hidden="true">
+        <circle cx="400" cy="400" r="349" fill="#241F24"/><path id="luz2" fill="#F7E58A"/>
+        <circle cx="400" cy="400" r="349" fill="none" stroke="#3B343A" stroke-width="2"/><image href="moon_face.png" width="800" height="800"/>
+      </svg>
+      <h1 id="t2"></h1><p id="a2"></p>
+      <div class="fila-botones"><button type="button" class="no linea">Descartar</button><button type="button" class="si verde" aria-pressed="false">Me la quedo</button></div>
+    </section>
+
+    <section id="v-carpetas" class="vista" hidden>
+      <h1>Tus carpetas</h1>
+      <p id="cinfo">Conecta tu música y tus promos. Los archivos se quedan en tu compu. En tu biblioteca solo entran rolas con artista y título: los samples y one shots se omiten, y lo de YemeroFoni entra siempre.</p>
+      <div id="carpetas"></div>
+    </section>
+  </main>
+
+  <aside id="lado" aria-label="Video y cola">
+    <div id="caja" class="caja" hidden><div id="cajayt" hidden><div id="yt"></div></div><div id="cajasc" hidden></div></div>
+    <section class="cola" aria-label="Cola">
+      <div class="cabeza"><h2>Sigue</h2><p id="cuantas"></p></div>
+      <ol id="lista" class="rolas corta"></ol>
+    </section>
+  </aside>
+
+  <footer class="repro" aria-label="Reproductor">
+    <div class="pista">
+      <button type="button" id="aluna" aria-label="Ver la luna en grande"><svg viewBox="30 0 740 800" aria-hidden="true"><circle cx="400" cy="400" r="349" fill="#3A3239"/><path id="luz" fill="#F7E58A"/><image href="moon_face.png" width="800" height="800"/></svg></button>
+      <p><b id="t"></b><span id="desde" role="status"></span></p>
+    </div>
+    <div class="medio">
+      <div class="mandos">
+        <button type="button" id="mezclar" class="icono" aria-pressed="false" aria-label="Al azar"><svg aria-hidden="true"><use href="#i-azar"/></svg></button>
+        <button type="button" id="ant" class="icono" aria-label="Rola anterior"><svg aria-hidden="true"><use href="#i-ant"/></svg></button>
+        <button type="button" id="play" class="redondo" aria-label="Reproducir"><svg aria-hidden="true"><use id="icono" href="#i-play"/></svg></button>
+        <button type="button" id="sig" class="icono" aria-label="Rola siguiente"><svg aria-hidden="true"><use href="#i-sig"/></svg></button>
+      </div>
+      <div class="avance"><span id="va">0:00</span><input id="barra" type="range" min="0" max="1000" value="0" step="1" aria-label="Avance de la rola" disabled><span id="dura">0:00</span></div>
+    </div>
+    <div class="extra">
+      <button type="button" id="no" class="no linea">Descartar</button>
+      <button type="button" id="si" class="si verde" aria-pressed="false">Me la quedo</button>
+      <label class="vol"><span class="oculto">Volumen</span><input id="vol" type="range" min="0" max="100" value="80"></label>
+      <button type="button" id="vercola" class="icono" aria-pressed="true" aria-label="Mostrar la cola"><svg aria-hidden="true"><use href="#i-cola"/></svg></button>
+    </div>
+  </footer>
+
+  <nav class="abajo" aria-label="Secciones">
+    <button type="button" data-ir="inicio">Inicio</button>
+    <button type="button" data-ir="buscar">Buscar</button>
+    <button type="button" data-ir="listas">Tus listas</button>
+  </nav>
+</div>
+
+<div id="menu" role="menu" hidden></div><div id="velo" hidden></div>
+<dialog id="dlg" aria-labelledby="dt"><form method="dialog"><h2 id="dt"></h2><div id="dtxt"></div><label for="dcampo" id="detiqueta"></label><input id="dcampo" autocomplete="off" spellcheck="false" required><div class="fila-botones"><button type="button" id="dno" class="linea">Cancelar</button><button type="submit" id="dsi" class="amarillo"></button></div></form></dialog>
 <div id="nota" class="nota" role="status" hidden><span></span><button type="button" hidden>Deshacer</button></div>
 <noscript>Crate necesita JavaScript para reproducir.</noscript>
-<script src="listas.js?v=3"></script>
-<script src="core.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="listas.js?v=5"></script>
+<script src="core.js?v=5"></script>
+<script src="datos.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
