@@ -32,6 +32,11 @@ input[type=range]{accent-color:var(--luna);height:28px;cursor:pointer;margin:0;m
 .icono svg{width:20px;height:20px}.mas svg{width:20px;height:20px}
 .icono:hover,.mas:hover{color:var(--luna)}
 .icono[aria-pressed=true]{color:var(--luna);background:var(--capa)}
+.accion{width:44px;height:44px;display:grid;place-items:center;flex-shrink:0;color:var(--gris)}
+.accion svg{width:20px;height:20px;fill:none}
+.accion:hover{color:var(--tinta)}
+.gusta[aria-pressed=true]{color:#2CC57A}.gusta[aria-pressed=true] svg{fill:currentColor}
+.corta .accion{display:none}
 .fila-botones{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .vacio{padding:20px 0;color:var(--suave)}
 
@@ -145,7 +150,7 @@ dialog .fila-botones{justify-content:flex-end;margin-top:18px}
  #app{grid-template-columns:188px minmax(0,1fr) 248px}
  .sincola:not(.convideo) #app{grid-template-columns:188px minmax(0,1fr) 0}
  .vol{display:none}.repro{grid-template-columns:minmax(0,1fr) minmax(240px,1fr) auto;gap:12px;padding:8px 12px}
- main .f{display:none}main{padding:12px 12px 24px}
+ main .f,main .d{display:none}main{padding:12px 12px 24px}
 }
 /* Celular: el video arriba, el reproductor y los tres botones siempre abajo */
 @media(max-width:760px){
@@ -162,7 +167,7 @@ dialog .fila-botones{justify-content:flex-end;margin-top:18px}
  .luna{height:auto;width:min(62vw,270px)}
  .convideo .luna{width:min(40vw,160px)}
  #listas button{min-height:52px;font-size:18px}
- .rolas .f{display:none}.toca{gap:10px;padding-left:4px}
+ .rolas .f,main .d{display:none}.toca{gap:10px;padding-left:4px}
  .abierta{gap:14px}
  .repro{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));z-index:4;display:grid;grid-template:"pista mandos" "avance avance"/minmax(0,1fr) auto;gap:0 8px;padding:8px 12px 0}
  .medio{display:contents}.pista{grid-area:pista}.mandos{grid-area:mandos;gap:4px}.avance{grid-area:avance;font-size:14px}

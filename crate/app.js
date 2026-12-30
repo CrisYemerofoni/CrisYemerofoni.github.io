@@ -218,9 +218,12 @@
   }
   function listas() {
     const l = []; if (carpetas.biblioteca.archivos.length) l.push({ id: 'biblioteca', nombre: 'Tu biblioteca', grupo: 'Tuyas', rolas: biblioteca() });
-    l.push({ id: 'quedo', nombre: 'Me la quedo', grupo: 'Tuyas', rolas: mem.quedo }, ...mem.mias.filter((x) => !x.sp).map((x) => ({ ...x, grupo: 'Tuyas' })), { id: 'agregadas', nombre: 'Agregadas', grupo: 'Tuyas', rolas: mem.agregadas });
+    l.push(...mem.mias.filter((x) => !x.sp).map((x) => ({ ...x, grupo: 'Tuyas' })), { id: 'agregadas', nombre: 'Agregadas', grupo: 'Tuyas', rolas: mem.agregadas });
     for (const x of mem.mias) if (x.sp) l.push({ ...x, grupo: 'De Spotify' });
-    for (const x of window.CRATE_LISTAS) l.push({ ...x, grupo: x.id === 'promos' ? 'Llegaron a tu correo' : 'Recomendadas por Muse', rolas: x.id === 'promos' ? promosDeCarpeta(x.rolas) : x.rolas });
+    // Me gusta junta la musica nueva; lo que marcas de tu propia biblioteca va aparte
+    const tuya = (r) => r.carpeta === 'biblioteca', favoritas = mem.quedo.filter(tuya); if (favoritas.length) l.splice(l[0].id === 'biblioteca' ? 1 : 0, 0, { id: 'favoritas', nombre: 'Favoritas', grupo: 'Tuyas', rolas: favoritas });
+    l.push({ id: 'quedo', nombre: 'Me gusta', grupo: 'Música nueva', rolas: mem.quedo.filter((r) => !tuya(r)) });
+    for (const x of window.CRATE_LISTAS) l.push({ ...x, grupo: x.id === 'promos' ? 'Llegaron a tu correo' : 'Música nueva', rolas: x.id === 'promos' ? promosDeCarpeta(x.rolas) : x.rolas });
     l.push({ id: 'fuera', nombre: 'Descartadas', grupo: 'Fuera', rolas: mem.fuera }); if (carpetas.biblioteca.omitidas.length) l.push({ id: 'omitidas', nombre: 'Sin datos', grupo: 'Fuera', rolas: omitidas() }); return l;
   }
   const rolaDe = (f) => { const n = f.nombre.replace(/\.[a-z0-9]+$/i, '').replace(/^\d{1,3}[.\-_ ]+(?=\D)/, ''), p = n.split(/\s+[-–—]\s+/), hay = p.length > 1; return { a: f.a || (hay ? p[0] : ''), t: f.t || (hay ? p.slice(1).join(' - ') : n), d: f.d || 0, archivo: f.ruta, carpeta: 'biblioteca' }; };
@@ -290,6 +293,7 @@
   const svg = (id) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', '#i-' + id); s.append(u); return s; };
   const rolasN = (n) => n === 1 ? '1 rola' : n.toLocaleString('es-MX') + ' rolas';
   // Una rola: tocarla la reproduce ahí mismo; los tres puntos (o clic derecho) abren sus opciones
+  let gusCache = null, gusDe = null, gusN = -1; const gustan = () => { if (gusDe !== mem.quedo || gusN !== mem.quedo.length) { gusDe = mem.quedo; gusN = gusDe.length; gusCache = claves(gusDe); } return gusCache; };
   function fila(r, tocar, o = {}) {
     const f = todasFuentes(r)[0], k = C.clave(r), mala = motor.malas.has(k), ahora = o.ahora && motor.rola && C.clave(motor.rola) === k;
     const b = crear('button', { type: 'button', className: 'toca', onclick: () => ahora && motor.fuente ? motor.alternar() : tocar() },
@@ -300,13 +304,15 @@
     b.dataset.k = k; if (ahora) b.setAttribute('aria-current', 'true');
     const m = crear('button', { type: 'button', className: 'mas', onclick: (e) => { const c = m.getBoundingClientRect(); abrirMenu(opciones(r, o), c.right, c.bottom, m); } }, svg('mas'));
     m.setAttribute('aria-label', 'Opciones de ' + r.t); m.setAttribute('aria-haspopup', 'menu');
-    const li = crear('li', { className: (mala ? 'mala ' : '') + (ahora ? 'ahora' : '') }, b, m);
+    const g = crear('button', { type: 'button', className: 'accion gusta', onclick: () => quedar(r) }, svg('gusta')); g.setAttribute('aria-label', 'Me gusta ' + r.t); g.setAttribute('aria-pressed', String(gustan().has(k)));
+    const q = crear('button', { type: 'button', className: 'accion encola', onclick: () => encolar([r]) }, svg('encola')); q.setAttribute('aria-label', 'Agregar ' + r.t + ' a la cola'); q.title = 'Agregar a la cola'; g.title = 'Me gusta';
+    const li = crear('li', { className: (mala ? 'mala ' : '') + (ahora ? 'ahora' : '') }, b, g, q, m);
     li.oncontextmenu = (e) => { e.preventDefault(); abrirMenu(opciones(r, o), e.clientX, e.clientY, m); };
     return li;
   }
   // Al volver a pintar, el teclado se queda en la misma rola y el mismo botón
   function conFoco(caja, pintar) {
-    const a = document.activeElement, li = a && caja.contains(a) && a.closest('li'), k = li && li.querySelector('[data-k]') ? li.querySelector('[data-k]').dataset.k : null, clase = a && a.classList.contains('mas') ? '.mas' : '.toca';
+    const a = document.activeElement, li = a && caja.contains(a) && a.closest('li'), k = li && li.querySelector('[data-k]') ? li.querySelector('[data-k]').dataset.k : null, clase = a && a.classList.contains('mas') ? '.mas' : a && a.classList.contains('encola') ? '.encola' : a && a.classList.contains('gusta') ? '.gusta' : '.toca';
     pintar(); if (!k) return;
     const b = [...caja.querySelectorAll('[data-k]')].find((x) => x.dataset.k === k); (b ? b.closest('li').querySelector(clase) : $('play')).focus({ preventScroll: true });
   }
@@ -328,7 +334,7 @@
     $('icono').setAttribute('href', va ? DE_MENU.pausa : DE_MENU.play); $('play').setAttribute('aria-label', va ? 'Pausa' : 'Reproducir');
     document.title = r && suena ? r.t + ' · ' + r.a : 'Crate';
     const q = !!r && claves(mem.quedo).has(C.clave(r));
-    document.querySelectorAll('.si').forEach((b) => { b.setAttribute('aria-pressed', String(q)); b.textContent = q ? 'En tu lista' : 'Me la quedo'; b.disabled = !r; });
+    document.querySelectorAll('.si').forEach((b) => { b.setAttribute('aria-pressed', String(q)); b.textContent = q ? 'Te gusta' : 'Me gusta'; b.disabled = !r; });
     document.querySelectorAll('.no,#ant,#sig').forEach((b) => { b.disabled = !r; });
     $('barra').disabled = !motor.fuente; document.querySelectorAll('.azar').forEach((b) => b.setAttribute('aria-pressed', String(mem.azar)));
     const sig = motor.cola.slice(motor.i + 1); $('cuantas').textContent = rolasN(sig.length) + (motor.nombre ? ', ' + motor.nombre : '');
@@ -351,7 +357,7 @@
     $('listas').replaceChildren(...cont); if (foco) { const b = [...$('listas').querySelectorAll('button')].find((y) => y.dataset.lista === foco); if (b) b.focus({ preventScroll: true }); }
     const falta = Object.values(carpetas).some((c) => noAbre(c)); $('abrircarpetas').textContent = falta ? 'Carpetas: falta permiso' : 'Tus carpetas';
   }
-  const VACIOS = { agregadas: 'Los links que pegas arriba aparecen aquí.', quedo: 'Las rolas que te quedas se juntan aquí.', omitidas: 'Nada quedó fuera por falta de datos.', fuera: 'Lo que descartas deja de sonar y queda aquí por si cambias de idea.' };
+  const VACIOS = { agregadas: 'Los links que pegas arriba aparecen aquí.', quedo: 'Toca el corazón de una rola nueva y se guarda aquí.', omitidas: 'Nada quedó fuera por falta de datos.', fuera: 'Lo que descartas deja de sonar y queda aquí por si cambias de idea.' };
   function pintarLista(l) {
     const v = sonables(l), seg = v.reduce((a, r) => a + (r.d || 0), 0), completa = v.length && v.every((r) => r.d), va = motor.origen === l.id && ['suena', 'cargando'].includes(motor.estado);
     $('lt').textContent = l.nombre; $('li').textContent = rolasN(v.length) + (completa ? ', ' + (seg >= 3600 ? Math.floor(seg / 3600) + ' h ' : '') + Math.floor(seg % 3600 / 60) + ' min' : '');
@@ -408,7 +414,7 @@
     const k = C.clave(r), q = claves(mem.quedo).has(k), fuera = claves(mem.fuera).has(k), propia = o.lista && mem.mias.find((x) => x.id === o.lista.id), suelta = o.lista && o.lista.id === 'agregadas', ultima = mem.mias.find((x) => x.id === mem.ultima);
     return [
       ['Poner después', () => encolar([r], true)], ['Agregar a la cola', () => encolar([r])], o.cola && ['Quitar de la cola', () => { const i = motor.cola.indexOf(o.cola); if (i > motor.i) { motor.cola.splice(i, 1); guardarCola(); pintarTodo(); } }], '-',
-      [q ? 'Quitar de Me la quedo' : 'Me la quedo', () => quedar(r)],
+      [q ? 'Ya no me gusta' : 'Me gusta', () => quedar(r)],
       ultima && ultima !== propia && ['Guardar en ' + ultima.nombre, () => guardarEn(ultima, r)],
       ['Guardar en una lista', null, () => [...mem.mias.filter((l) => !l.sp).map((l) => [l.nombre, () => guardarEn(l, r)]), mem.mias.length ? '-' : null, ['Nueva lista', () => nuevaLista(r)]]],
       propia && ['Quitar de esta lista', () => quitarDe(propia.rolas, r, propia.nombre)], o.lista && o.lista.id === 'omitidas' && ['Sí es una rola: incluirla', () => incluir(r)], suelta && ['Quitar de Agregadas', () => quitarDe(mem.agregadas, r, 'Agregadas')], '-',
@@ -422,7 +428,7 @@
     else { let j = motor.i + 1; if (!despues) while (motor.cola[j] && motor.cola[j].manual) j++; motor.cola.splice(j, 0, ...nuevas); }
     guardarCola(); pintarTodo(); const una = nuevas.length === 1 ? '"' + nuevas[0].t + '"' : rolasN(nuevas.length); nota(una + (acabo ? ' en la cola. Dale play' : despues ? (nuevas.length === 1 ? ' suena después de esta' : ' suenan después de esta') : ' en la cola'));
   }
-  function quedar(r) { const k = C.clave(r); if (claves(mem.quedo).has(k)) mem.quedo = mem.quedo.filter((x) => C.clave(x) !== k); else { mem.quedo.unshift(limpia(r)); nota('"' + r.t + '" quedó en Me la quedo'); } guardar(); pintarTodo(); }
+  function quedar(r) { const k = C.clave(r); if (claves(mem.quedo).has(k)) { const i = claveLista(mem.quedo).indexOf(k), [x] = mem.quedo.splice(i, 1); mem.quedo = mem.quedo.slice(); nota('"' + r.t + '" salió de Me gusta', () => { mem.quedo.splice(i, 0, x); mem.quedo = mem.quedo.slice(); guardar(); pintarTodo(); }); } else { mem.quedo.unshift(limpia(r)); nota('"' + r.t + '" quedó en Me gusta'); } guardar(); pintarTodo(); }
   const limpia = (r) => { const x = copia(r); delete x.manual; return x; };
   function guardarEn(l, r) { l = mem.mias.find((x) => x.id === l.id); if (!l) return; if (claves(l.rolas).has(C.clave(r))) { nota('Ya estaba en ' + l.nombre); return; } l.rolas.push(limpia(r)); mem.ultima = l.id; guardar(); pintarTodo(); nota('"' + r.t + '" en ' + l.nombre); }
   function quitarDe(rolas, r, nombre) { const i = claveLista(rolas).indexOf(C.clave(r)); if (i < 0) return; const [x] = rolas.splice(i, 1); guardar(); pintarTodo(); nota('Quitada de ' + nombre, () => { rolas.splice(i, 0, x); guardar(); pintarTodo(); }); }
