@@ -202,16 +202,18 @@
   const aparato = lee('crate-aparato') || (() => { const x = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); pon('crate-aparato', x); return x; })();
   const conteos = (() => { const c = lee('crate-conteos'); return c && typeof c === 'object' && !Array.isArray(c) ? c : {}; })(); if (!conteos[aparato]) conteos[aparato] = {};
   let sumaV = null; const conteo = { de(k) { if (!sumaV) { sumaV = new Map(); for (const l of Object.values(conteos)) for (const [q, v] of Object.entries(l)) { const a = sumaV.get(q); sumaV.set(q, a ? [a[0] + v[0], Math.max(a[1], v[1])] : v); } } return sumaV.get(k); }, mas(k) { const l = conteos[aparato], n = l[k]; l[k] = [n ? n[0] + 1 : 1, Date.now()]; sumaV = null; pon('crate-conteos', conteos); } };
-  function miCopia() { const p = { quedo: mem.quedo, fuera: mem.fuera, agregadas: mem.agregadas, incluir: mem.incluir, sabias: mem.sabias, orden: mem.orden, filas: mem.mias.map((l) => l.id) }; for (const l of mem.mias) p['l:' + l.id] = { nombre: l.nombre, sp: !!l.sp, rolas: l.rolas }; return JSON.parse(JSON.stringify({ v: 3, p, u: Object.fromEntries(hallados), c: conteos, r: recientes })); }
+  function miCopia() { const p = { quedo: mem.quedo, fuera: mem.fuera, agregadas: mem.agregadas, incluir: mem.incluir, sabias: mem.sabias, orden: mem.orden, filas: mem.mias.map((l) => l.id) }; for (const l of mem.mias) p['l:' + l.id] = { nombre: l.nombre, sp: !!l.sp, rolas: l.rolas }; return JSON.parse(JSON.stringify({ v: 3, p, u: Object.fromEntries(hallados), c: conteos, r: recientes, ...(lee('crate-google') ? { g: { k: lee('crate-google'), en: lee('crate-google-en') || 1 } } : {}) })); }
   function usarCopia(d) {
     aplicando = true; const p = d.p, l = (x) => (Array.isArray(p[x]) ? p[x] : []);
     const igualA = (a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) a.splice(0, a.length, ...b); return a; }; // mismos objetos: un menu abierto o un Deshacer siguen sirviendo
     mem.quedo = l('quedo').filter(buena); mem.fuera = l('fuera').filter(buena); igualA(mem.agregadas, l('agregadas').filter(buena)); mem.incluir = l('incluir').filter((x) => typeof x === 'string'); mem.sabias = sanasSabias(l('sabias')); mem.orden = p.orden && typeof p.orden === 'object' ? p.orden : {};
     const filas = l('filas'), i = (x) => { const n = filas.indexOf(x.id); return n < 0 ? 1e6 : n; }; mem.mias = sanasMias(Object.entries(p).filter(([k, x]) => k.startsWith('l:') && x).map(([k, x]) => ({ ...x, id: k.slice(2) }))).sort((a, b) => i(a) - i(b)).map((x) => { const v = mem.mias.find((y) => y.id === x.id); if (!v) return x; v.nombre = x.nombre; v.sp = x.sp; igualA(v.rolas, x.rolas); return v; });
     for (const [k, v] of Object.entries(d.u || {})) if (typeof v === 'string') hallados.set(k, v); pon('crate-hallados', Object.fromEntries(hallados)); Object.assign(conteos, d.c || {}); sumaV = null; pon('crate-conteos', conteos); if (Array.isArray(d.r)) { recientes.splice(0, recientes.length, ...d.r.filter(buena)); pon('crate-recientes', recientes); }
+    // La clave de YouTube viaja solo por tu PC, nunca en el archivo de copia
+    if (d.g && d.g.k && d.g.k !== lee('crate-google')) { pon('crate-google', d.g.k); pon('crate-google-en', d.g.en); yt.clave = d.g.k; yt.estado = ''; yt.q = ''; sinCupo = 0; sinSuerte = 0; setTimeout(() => nota('La búsqueda en YouTube ya quedó activa en este aparato'), 2500); }
     if (motor.repite !== undefined) sabiasEn = 0; const cupo = guardar(); aplicando = false; pintarTodo(); return cupo;
   }
-  const plana = (x) => JSON.stringify([x.p, x.u || {}, x.c || {}, { r: x.r || [] }].map((o) => Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1)));
+  const plana = (x) => JSON.stringify([x.p, x.u || {}, x.c || {}, { r: x.r || [], ...(x.g ? { g: x.g.k + x.g.en } : {}) }].map((o) => Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1)));
   let enSincro = null, otraVez = false, sincroOk = 0;
   function sincro() {
     if (!srv) return Promise.resolve(); if (enSincro) { otraVez = true; return enSincro; } const yo = srv;
@@ -234,7 +236,7 @@
   }
   setInterval(() => { if (srv && !document.hidden) sincro(); }, 60000); document.addEventListener('visibilitychange', () => { if (srv && !document.hidden) sincro(); });
   // Sin PC tambien puedes pasar todo en un archivo
-  function guardarCopia() { const a = crear('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ crate: 1, ...miCopia() })], { type: 'application/json' })), download: 'Crate ' + new Date().toISOString().slice(0, 10) + '.json' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); nota('Tus listas están en el archivo que se descargó'); }
+  function guardarCopia() { const a = crear('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ crate: 1, ...miCopia(), g: undefined })], { type: 'application/json' })), download: 'Crate ' + new Date().toISOString().slice(0, 10) + '.json' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); nota('Tus listas están en el archivo que se descargó'); }
   async function traerCopia(f) { let d; try { d = JSON.parse(await f.text()); } catch (e) {} if (!d || d.crate !== 1 || !d.p || typeof d.p !== 'object' || Array.isArray(d.p)) { nota('Ese archivo no es una copia de Crate'); return; } if (!usarCopia(S.fusionar(null, miCopia(), { v: 3, p: d.p, u: d.u || {}, c: d.c || {}, r: d.r || [] }, C.clave))) return; pideSincro(); nota('Listo, tus listas ya están aquí'); }
 
   // ---------- Salidas de audio ----------
@@ -940,7 +942,7 @@
       crear('li', {}, 'Abre ', liga('YouTube Data API v3', 'https://console.cloud.google.com/apis/library/youtube.googleapis.com'), ' y presiona Habilitar.'),
       crear('li', {}, 'Entra a ', liga('Credenciales', 'https://console.cloud.google.com/apis/credentials'), ' y crea una clave de API.'),
       crear('li', {}, 'En sus restricciones elige Sitios web y pon ' + location.origin + '/*'),
-      crear('li', {}, 'Cópiala y pégala aquí. Se guarda solo en este navegador.'))] }, (v) => { yt.clave = v; sinCupo = 0; pon('crate-google', v); yt.estado = ''; yt.q = ''; if (q) buscarYT(); else pintarTodo(); });
+      crear('li', {}, 'Cópiala y pégala aquí. ' + (srv ? 'Pasa sola a tus demás aparatos conectados a tu PC.' : 'Se queda en este navegador; con tu PC conectada pasa sola a los demás.')))] }, (v) => { yt.clave = v; sinCupo = 0; pon('crate-google', v); pon('crate-google-en', Date.now()); pideSincro(); yt.estado = ''; yt.q = ''; if (q) buscarYT(); else pintarTodo(); });
   };
   let antes = null, tBusca;
   $('texto').oninput = () => { clearTimeout(tBusca); tBusca = setTimeout(() => { q = $('texto').value.trim(); topeBib = 50; if (/https?:\/\//.test(q)) return; if (vista !== 'buscar') { if (!q) return; antes = [vista, abierta]; ver('buscar'); } else pintarBusca(); }, 110); };

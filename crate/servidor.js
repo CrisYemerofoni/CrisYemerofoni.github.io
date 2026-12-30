@@ -74,7 +74,9 @@
     const u = { ...mia.u }; for (const [k, v] of Object.entries(suya.u || {})) if (v || !(k in u)) u[k] = v;
     const c = { ...mia.c }; for (const [ap, l] of Object.entries(suya.c || {})) { if (!l || typeof l !== 'object' || Array.isArray(l)) continue; const m = { ...c[ap] }; for (const [k, v] of Object.entries(l)) if (!m[k] || v[0] > m[k][0]) m[k] = v; c[ap] = m; }
     const ya = new Set(), re = [...(mia.r || []), ...(suya.r || [])].filter((x) => x && typeof x.t === 'string').sort((q, w) => (w.en || 0) - (q.en || 0)).filter((x) => { const k = clave(x); if (ya.has(k)) return false; ya.add(k); return true; }).slice(0, 100);
-    return { v: 3, p, u, c, r: re };
+    // Clave de busqueda: gana la mas reciente; si un aparato no la trae, no la borra
+    const g = [mia.g, suya.g].filter((x) => x && typeof x.k === 'string' && x.k).sort((q, w) => (w.en || 0) - (q.en || 0) || (q.k < w.k ? -1 : 1))[0];
+    return { v: 3, p, u, c, r: re, ...(g ? { g } : {}) };
   }
   // Si dos aparatos escribieron a la vez, la copia del servidor puede no incluir mi ultima revision:
   // se compara contra la mas nueva que si incluye, como hace git, y nada parece borrado sin estarlo
