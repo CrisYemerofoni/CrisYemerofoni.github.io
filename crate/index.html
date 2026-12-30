@@ -10,7 +10,7 @@
 <title>Crate</title>
 <link rel="icon" href="moon_logo.png">
 <link rel="preload" href="titulos.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="estilo.css?v=8">
+<link rel="stylesheet" href="estilo.css?v=9">
 </head>
 <body data-vista="lista">
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
@@ -22,6 +22,8 @@
   <symbol id="i-mas" viewBox="0 0 20 20"><circle cx="4" cy="10" r="1.800"/><circle cx="10" cy="10" r="1.800"/><circle cx="16" cy="10" r="1.800"/></symbol>
   <symbol id="i-gusta" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 20.500C5 15.500 2.800 12.200 2.800 8.800 2.800 6 5 4 7.500 4c1.900 0 3.500 1 4.500 2.700C13 5 14.600 4 16.500 4 19 4 21.200 6 21.200 8.800c0 3.400-2.200 6.700-9.200 11.700z"/></symbol>
   <symbol id="i-encola" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" d="M3 6h15M3 12h9M3 18h7M18 12v8M14 16h8"/></symbol>
+  <symbol id="i-repite" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1"/></symbol>
+  <symbol id="i-duerme" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M12 7v5.500l3.500 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></symbol>
   <symbol id="i-cola" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" d="M4 6h16M4 12h16M4 18h9"/></symbol>
   <symbol id="i-busca" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" d="M16 16l5 5M18 10.500a7.500 7.500 0 1 1-15 0 7.500 7.500 0 0 1 15 0z"/></symbol>
 </defs></svg>
@@ -50,6 +52,7 @@
         <div><h1 id="lt" tabindex="-1"></h1><p id="li"></p></div>
         <button type="button" id="opclista" class="mas" aria-label="Opciones de esta lista" aria-haspopup="menu"><svg aria-hidden="true"><use href="#i-mas"/></svg></button>
       </div>
+      <div id="ordena" class="ordena" hidden><label class="oculto" for="filtro">Filtrar en esta lista</label><input id="filtro" type="search" placeholder="Filtrar en esta lista" autocomplete="off" spellcheck="false"><label class="oculto" for="orden">Ordenar</label><select id="orden"><option value="">Orden de la lista</option><option value="t">Título</option><option value="a">Artista</option><option value="d">Duración</option></select></div>
       <ol id="tabla" class="rolas"></ol>
       <button type="button" id="mastabla" class="linea" hidden>Ver más</button>
     </section>
@@ -73,7 +76,13 @@
         <circle cx="400" cy="400" r="349" fill="none" stroke="#3B343A" stroke-width="2"/><image href="moon_face.png" width="800" height="800"/>
       </svg>
       <h1 id="t2"></h1><p id="a2"></p>
-      <div class="fila-botones"><button type="button" class="no linea">Descartar</button><button type="button" class="si verde" aria-pressed="false">Me gusta</button><button type="button" class="icono azar chico" aria-pressed="false" aria-label="Al azar"><svg aria-hidden="true"><use href="#i-azar"/></svg></button></div>
+      <div class="fila-botones"><button type="button" class="no linea">Descartar</button><button type="button" class="si verde" aria-pressed="false">Me gusta</button><button type="button" class="icono azar chico" aria-pressed="false" aria-label="Al azar"><svg aria-hidden="true"><use href="#i-azar"/></svg></button><button type="button" class="icono repetir chico" aria-pressed="false" aria-label="Repetir"><svg aria-hidden="true"><use href="#i-repite"/></svg></button><button type="button" class="icono dormir chico" aria-pressed="false" aria-label="Temporizador para dormir" aria-haspopup="menu"><svg aria-hidden="true"><use href="#i-duerme"/></svg></button></div>
+    </section>
+
+    <section id="v-artistas" class="vista" hidden>
+      <h1>Artistas</h1><p id="ancuantos"></p>
+      <div class="ordena"><label class="oculto" for="fartista">Filtrar artistas</label><input id="fartista" type="search" placeholder="Filtrar artistas" autocomplete="off" spellcheck="false"></div>
+      <ol id="artistas" class="rolas"></ol><button type="button" id="masart" class="linea" hidden>Ver más</button>
     </section>
 
     <section id="v-carpetas" class="vista" hidden>
@@ -102,6 +111,7 @@
         <button type="button" id="ant" class="icono" aria-label="Rola anterior"><svg aria-hidden="true"><use href="#i-ant"/></svg></button>
         <button type="button" id="play" class="redondo" aria-label="Reproducir"><svg aria-hidden="true"><use id="icono" href="#i-play"/></svg></button>
         <button type="button" id="sig" class="icono" aria-label="Rola siguiente"><svg aria-hidden="true"><use href="#i-sig"/></svg></button>
+        <button type="button" class="icono repetir grandes" aria-pressed="false" aria-label="Repetir"><svg aria-hidden="true"><use href="#i-repite"/></svg></button>
       </div>
       <div class="avance"><span id="va">0:00</span><input id="barra" type="range" min="0" max="1000" value="0" step="1" aria-label="Avance de la rola" disabled><span id="dura">0:00</span></div>
     </div>
@@ -109,6 +119,7 @@
       <button type="button" id="no" class="no linea">Descartar</button>
       <button type="button" id="si" class="si verde" aria-pressed="false">Me gusta</button>
       <label class="vol"><span class="oculto">Volumen</span><input id="vol" type="range" min="0" max="100" value="80"></label>
+      <button type="button" class="icono dormir grandes" aria-pressed="false" aria-label="Temporizador para dormir" aria-haspopup="menu"><svg aria-hidden="true"><use href="#i-duerme"/></svg></button>
       <button type="button" id="vercola" class="icono" aria-pressed="true" aria-label="Mostrar la cola"><svg aria-hidden="true"><use href="#i-cola"/></svg></button>
     </div>
   </footer>
@@ -120,13 +131,14 @@
   </nav>
 </div>
 
+<div id="selec" class="selec" role="toolbar" aria-label="Rolas seleccionadas" hidden><b id="scuantas" role="status"></b><button type="button" data-s="cola">A la cola</button><button type="button" data-s="lista" aria-haspopup="menu">Guardar en</button><button type="button" data-s="gusta">Me gusta</button><button type="button" data-s="quitar" id="squitar">Quitar</button><button type="button" data-s="fuera">Descartar</button><button type="button" id="scerrar">Listo</button></div>
 <div id="menu" role="menu" hidden></div><div id="velo" hidden></div>
 <dialog id="dlg" aria-labelledby="dt"><form method="dialog"><h2 id="dt"></h2><div id="dtxt"></div><label for="dcampo" id="detiqueta"></label><input id="dcampo" autocomplete="off" spellcheck="false" required><div class="fila-botones"><button type="button" id="dno" class="linea">Cancelar</button><button type="submit" id="dsi" class="amarillo"></button></div></form></dialog>
 <div id="nota" class="nota" role="status" hidden><span></span><button type="button" hidden>Deshacer</button></div>
 <noscript>Crate necesita JavaScript para reproducir.</noscript>
-<script src="listas.js?v=8"></script>
-<script src="core.js?v=8"></script>
-<script src="datos.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="listas.js?v=9"></script>
+<script src="core.js?v=9"></script>
+<script src="datos.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

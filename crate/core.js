@@ -115,6 +115,8 @@
     return { rolas, avisos: [...new Set(avisos)] };
   }
 
+  // Nombres sueltos de "A & B feat. C"
+  const partirArtistas = (a) => String(a || '').split(/\s*(?:,|;|\/|&|\+|\b(?:feat|ft|vs)\b\.?)\s*/i).map((x) => x.trim()).filter(Boolean);
   const clave = (r) => r.yt ? 'yt:' + r.yt : r.sc ? 'sc:' + r.sc : r.archivo ? 'f:' + r.archivo : 'n:' + limpio(r.a) + '|' + limpio(r.t);
   // Orden de fuentes: tu archivo, YouTube, SoundCloud
   function fuentes(r, idx) {
@@ -165,7 +167,7 @@
           suena: () => { if (!vivo()) return; clearTimeout(this.reloj); this.anuncio = false; this.seguidas = 0; this.racha = null; this.malas.delete(clave(this.rola)); this.estado = 'suena'; this.aviso('estado'); },
           pausa: () => { if (!vivo()) return; clearTimeout(this.reloj); this.estado = 'pausa'; this.aviso('estado'); },
           vive: () => { if (vivo() && this.estado !== 'pausa') this.vigila(); },
-          fin: () => { if (vivo()) this.ir(this.i + 1, true); },
+          fin: () => { if (vivo()) this.acaba(); },
           falla: () => { if (vivo()) this.otra(); },
           datos: (d) => { if (vivo()) { Object.assign(this.rola, d); this.aviso('datos'); } }
         }, vivo);
@@ -202,7 +204,13 @@
       this.pulso = null; this.otra();
     }
     reintentar() { if (this.estado === 'sininternet') return this.probar(); }
-    siguiente() { this.racha = null; return this.ir(this.i + 1); }
+    // Termino sola: repetir, dormir o seguir
+    acaba() {
+      if (this.duerme) { this.duerme = false; const j = this.repite === 'una' ? this.i : this.i + 1; this.parar(); this.estado = j < this.cola.length ? 'quieto' : 'fin'; this.i = Math.min(j, this.cola.length - 1); this.aviso('dormida'); return; }
+      if (this.repite === 'una') return this.ir(this.i, true);
+      return this.ir(this.repite === 'lista' && this.i + 1 >= this.cola.length ? 0 : this.i + 1, true);
+    }
+    siguiente() { this.racha = null; return this.ir(this.repite && this.i + 1 >= this.cola.length ? 0 : this.i + 1); }
     anterior() { if (this.tiempo().s > 5) { this.buscar(0); return; } return this.ir(Math.max(0, this.i - 1)); }
     alternar() {
       if (!this.fuente) { if (this.estado === 'sininternet') return this.probar(); this.seguidas = 0; this.racha = null; if (this.cola.length) return this.ir(this.estado === 'fin' || this.estado === 'atorado' || this.i < 0 ? 0 : this.i); return; }
@@ -231,6 +239,6 @@
     if (c.tipo === 'sowt') out.set(src, 44); else for (let i = 0; i < total; i += b) for (let j = 0; j < b; j++) out[44 + i + j] = src[i + b - 1 - j];
     return out.buffer;
   }
-  const API = { norm, limpio, indexar, buscarArchivo, leerPegado, sirveVideo, leerSpotify, clave, fuentes, NOMBRE, tiempo, luz, Motor, aiffAWav };
+  const API = { norm, limpio, indexar, buscarArchivo, leerPegado, sirveVideo, leerSpotify, partirArtistas, clave, fuentes, NOMBRE, tiempo, luz, Motor, aiffAWav };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Crate = API;
 })(typeof window !== 'undefined' ? window : globalThis);

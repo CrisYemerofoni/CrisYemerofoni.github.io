@@ -152,6 +152,24 @@ dialog .fila-botones{justify-content:flex-end;margin-top:18px}
  .vol{display:none}.repro{grid-template-columns:minmax(0,1fr) minmax(240px,1fr) auto;gap:12px;padding:8px 12px}
  main .f,main .d{display:none}main{padding:12px 12px 24px}
 }
+/* Filtro, seleccion y arrastre */
+.ordena{display:flex;gap:10px;margin:0 0 12px;flex-wrap:wrap}
+#v-artistas .ordena{margin-top:14px}#ancuantos{color:var(--suave);margin-top:6px}
+.ordena input,.ordena select{height:44px;border-radius:12px;border:1px solid var(--borde);background:#1D191D;color:var(--tinta);padding:0 14px;min-width:0}
+.ordena select{color-scheme:dark;font:inherit}
+.ordena input{flex:1 1 180px;max-width:360px}
+.ordena input::placeholder{color:var(--gris);opacity:1}
+.ordena input::-webkit-search-cancel-button{filter:invert(1) grayscale(1)}
+@media(hover:hover) and (min-width:1024px){.art:hover{color:var(--tinta);text-decoration:underline}}
+.rolas>li.sel,.rolas>li.sel:hover,.rolas>li.sel:focus-within{background:#3D3714}
+@media(hover:none){.rolas>li:not(.sel):hover{background:none}}
+.rolas>li.antes{box-shadow:inset 0 3px 0 var(--luna)}.rolas>li.despues{box-shadow:inset 0 -3px 0 var(--luna)}
+#listas button.suelta{background:var(--alta);box-shadow:inset 0 0 0 2px var(--luna)}
+.selec{position:fixed;left:50%;bottom:112px;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:4px;background:#2E282E;border:1px solid #574E55;border-radius:16px;padding:6px 8px 6px 18px;box-shadow:0 14px 40px #0009;max-width:calc(100vw - 16px)}
+.selec b{margin-right:10px;white-space:nowrap}.selec button{padding:0 14px;border-radius:10px;white-space:nowrap}.selec button:hover:not(:disabled){background:#453C44}#scerrar{color:var(--luna)}
+.eligiendo main{padding-bottom:100px}.eligiendo .nota{bottom:186px}
+.icono{position:relative}.repetir[data-modo=una]::after{content:"1";position:absolute;right:6px;top:4px;font-size:12px;font-weight:700;line-height:15px;width:15px;border-radius:50%;background:var(--luna);color:var(--fondo)}
+@media(max-width:1380px){.extra .no{display:none}}
 /* Celular: el video arriba, el reproductor y los tres botones siempre abajo */
 @media(max-width:760px){
  #app{display:flex;flex-direction:column;height:auto;min-height:100dvh;padding-bottom:calc(178px + env(safe-area-inset-bottom))}
@@ -171,7 +189,9 @@ dialog .fila-botones{justify-content:flex-end;margin-top:18px}
  .abierta{gap:14px}
  .repro{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));z-index:4;display:grid;grid-template:"pista mandos" "avance avance"/minmax(0,1fr) auto;gap:0 8px;padding:8px 12px 0}
  .medio{display:contents}.pista{grid-area:pista}.mandos{grid-area:mandos;gap:4px}.avance{grid-area:avance;font-size:14px}
- #mezclar,.extra{display:none}.chico{display:grid}
+ #mezclar,.extra,.grandes{display:none}.chico{display:grid}
+ .selec{left:8px;right:8px;transform:none;bottom:calc(184px + env(safe-area-inset-bottom));flex-wrap:wrap;padding:8px;justify-content:center;gap:2px}.selec b{width:100%;text-align:center;margin:0}.selec button{padding:0 11px}
+ .eligiendo #app{padding-bottom:calc(330px + env(safe-area-inset-bottom))}.eligiendo .nota{bottom:calc(330px + env(safe-area-inset-bottom))}
  #aluna{width:48px;height:52px}
  .abajo{position:fixed;left:0;right:0;bottom:0;z-index:4;display:grid;grid-template-columns:repeat(3,1fr);background:#1A161A;padding-bottom:env(safe-area-inset-bottom)}
  .abajo button{height:58px;border-radius:0;color:var(--gris)}
