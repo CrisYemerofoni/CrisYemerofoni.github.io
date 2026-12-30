@@ -116,6 +116,10 @@
   }
 
   // Nombres sueltos de "A & B feat. C"
+  // "A & B" puede ser un duo: solo se separa si alguno de los dos aparece por su cuenta
+  const ENTERO = /^(earth, wind (&|and) fire|tyler, the creator|crosby, stills.*|emerson, lake.*|blood, sweat.*|peter, paul.*)$/i;
+  const partirDuro = (a) => ENTERO.test(String(a || '').trim()) ? [String(a).trim()] : String(a || '').split(/\s*(?:,|;|\s\/\s|\b(?:feat|ft|vs)\b\.?)\s*/i).map((x) => x.trim()).filter(Boolean);
+  const partirSabiendo = (a, solos) => partirDuro(a).flatMap((x) => { const q = ENTERO.test(x) ? [] : x.split(/\s*[&+]\s*/).filter(Boolean); return q.length > 1 && q.some((y) => solos.has(norm(y))) ? q : [x]; });
   const partirArtistas = (a) => String(a || '').split(/\s*(?:,|;|\/|&|\+|\b(?:feat|ft|vs)\b\.?)\s*/i).map((x) => x.trim()).filter(Boolean);
   const clave = (r) => r.yt ? 'yt:' + r.yt : r.sc ? 'sc:' + r.sc : r.archivo ? 'f:' + r.archivo : 'n:' + limpio(r.a) + '|' + limpio(r.t);
   // Orden de fuentes: tu archivo, YouTube, SoundCloud
@@ -239,6 +243,6 @@
     if (c.tipo === 'sowt') out.set(src, 44); else for (let i = 0; i < total; i += b) for (let j = 0; j < b; j++) out[44 + i + j] = src[i + b - 1 - j];
     return out.buffer;
   }
-  const API = { norm, limpio, indexar, buscarArchivo, leerPegado, sirveVideo, leerSpotify, partirArtistas, clave, fuentes, NOMBRE, tiempo, luz, Motor, aiffAWav };
+  const API = { norm, limpio, indexar, buscarArchivo, leerPegado, sirveVideo, leerSpotify, partirArtistas, partirDuro, partirSabiendo, clave, fuentes, NOMBRE, tiempo, luz, Motor, aiffAWav };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Crate = API;
 })(typeof window !== 'undefined' ? window : globalThis);

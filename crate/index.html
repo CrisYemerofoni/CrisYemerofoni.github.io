@@ -10,7 +10,7 @@
 <title>Crate</title>
 <link rel="icon" href="moon_logo.png">
 <link rel="preload" href="titulos.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="estilo.css?v=9">
+<link rel="stylesheet" href="estilo.css?v=10">
 </head>
 <body data-vista="lista">
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
@@ -39,10 +39,11 @@
   </header>
 
   <nav class="listas" aria-label="Tus listas">
+    <h1 class="chicoh">Tus listas</h1>
     <div id="listas"></div>
     <button type="button" id="nueva" class="linea">Nueva lista</button>
-    <button type="button" id="spotify" class="linea">Traer de Spotify</button><input id="spfile" type="file" accept=".zip,.json,.csv" multiple hidden>
-    <button type="button" id="abrircarpetas" class="linea">Tus carpetas</button>
+    <button type="button" id="sabia" class="linea">Lista inteligente</button><button type="button" id="spotify" class="linea">Traer de Spotify</button><input id="spfile" type="file" accept=".zip,.json,.csv" multiple hidden>
+    <button type="button" id="abrircarpetas" class="linea">Tu PC y carpetas</button>
   </nav>
 
   <main id="centro">
@@ -72,7 +73,7 @@
 
     <section id="v-inicio" class="vista" hidden>
       <svg class="luna" viewBox="30 0 740 800" aria-hidden="true">
-        <circle cx="400" cy="400" r="349" fill="#241F24"/><path id="luz2" fill="#F7E58A"/>
+        <circle cx="400" cy="400" r="349" fill="#222120"/><path id="luz2" fill="#F7E58A"/>
         <circle cx="400" cy="400" r="349" fill="none" stroke="#3B343A" stroke-width="2"/><image href="moon_face.png" width="800" height="800"/>
       </svg>
       <h1 id="t2"></h1><p id="a2"></p>
@@ -86,8 +87,8 @@
     </section>
 
     <section id="v-carpetas" class="vista" hidden>
-      <h1>Tus carpetas</h1>
-      <p id="cinfo">Conecta tu música y tus promos. Los archivos se quedan en tu compu. En tu biblioteca solo entran rolas con artista y título: tu carpeta de Ableton, los samples y los stems se omiten. Lo tuyo de YemeroFoni entra aunque le falten datos.</p>
+      <h1>Tu música</h1>
+      <p id="cinfo">Conecta tu PC o tus carpetas. Los archivos se quedan en tu compu. En tu biblioteca solo entran rolas con artista y título: tu carpeta de Ableton, los samples y los stems se omiten. Lo tuyo de YemeroFoni entra aunque le falten datos.</p>
       <div id="carpetas"></div>
     </section>
   </main>
@@ -102,7 +103,7 @@
 
   <footer class="repro" aria-label="Reproductor">
     <div class="pista">
-      <button type="button" id="aluna" aria-label="Ver la luna en grande"><svg viewBox="30 0 740 800" aria-hidden="true"><circle cx="400" cy="400" r="349" fill="#3A3239"/><path id="luz" fill="#F7E58A"/><image href="moon_face.png" width="800" height="800"/></svg></button>
+      <button type="button" id="aluna" aria-label="Ver la luna en grande"><svg viewBox="30 0 740 800" aria-hidden="true"><circle cx="400" cy="400" r="349" fill="#373433"/><path id="luz" fill="#F7E58A"/><image href="moon_face.png" width="800" height="800"/></svg></button>
       <p><b id="t"></b><span id="desde" role="status"></span></p>
     </div>
     <div class="medio">
@@ -131,14 +132,17 @@
   </nav>
 </div>
 
+<dialog id="dlg2" aria-labelledby="ft"><form method="dialog"><h2 id="ft"></h2><div id="ftxt"></div><div id="fcampos"></div><p id="fdice" role="status"></p><div class="fila-botones"><button type="button" id="fno">Cancelar</button><button type="submit" id="fsi" class="verde"></button></div></form></dialog>
+<input id="copia" type="file" accept=".json,application/json" hidden aria-label="Copia de Crate">
 <div id="selec" class="selec" role="toolbar" aria-label="Rolas seleccionadas" hidden><b id="scuantas" role="status"></b><button type="button" data-s="cola">A la cola</button><button type="button" data-s="lista" aria-haspopup="menu">Guardar en</button><button type="button" data-s="gusta">Me gusta</button><button type="button" data-s="quitar" id="squitar">Quitar</button><button type="button" data-s="fuera">Descartar</button><button type="button" id="scerrar">Listo</button></div>
 <div id="menu" role="menu" hidden></div><div id="velo" hidden></div>
 <dialog id="dlg" aria-labelledby="dt"><form method="dialog"><h2 id="dt"></h2><div id="dtxt"></div><label for="dcampo" id="detiqueta"></label><input id="dcampo" autocomplete="off" spellcheck="false" required><div class="fila-botones"><button type="button" id="dno" class="linea">Cancelar</button><button type="submit" id="dsi" class="amarillo"></button></div></form></dialog>
 <div id="nota" class="nota" role="status" hidden><span></span><button type="button" hidden>Deshacer</button></div>
 <noscript>Crate necesita JavaScript para reproducir.</noscript>
-<script src="listas.js?v=9"></script>
-<script src="core.js?v=9"></script>
-<script src="datos.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="listas.js?v=10"></script>
+<script src="core.js?v=10"></script>
+<script src="datos.js?v=10"></script>
+<script src="servidor.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
