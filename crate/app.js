@@ -425,6 +425,7 @@
     if (q === 'fin' && mem.radio !== false && motor.cola.length && !motor.repite) { const l = parecidas(motor.cola); if (l.length) { const n = motor.cola.length; motor.cola = [...motor.cola, ...l]; motor.nombre = 'Parecidas a ' + (motor.nombre || 'tu cola').replace(/^Parecidas a /, ''); motor.ir(n); return; } }
     if (q === 'fuente' && motor.fuente.tipo === 'archivo') mostrar('archivo');
     if (q === 'rola') { ultimo = 0; mem.rola = C.clave(motor.rola); guardar(); if (retoma && retoma.k !== mem.rola) retoma = null; guardarCola(); guardarMinuto(retoma ? retoma.s : 0); }
+    if (q === 'estado' && motor.estado === 'suena') adelantar();
     if (q === 'estado' && motor.estado === 'suena' && canal) canal.postMessage('suena');
     if (q === 'estado' && motor.estado === 'suena' && retoma) { const s = retoma.s; retoma = null; motor.buscar(s); }
     if (q === 'salto') { const { primera, n } = motor.saltadas; nota(n === 1 ? 'No encontré de dónde sonar "' + primera.t + '". Sigo con la siguiente' : n + ' rolas no tienen de dónde sonar. Sigo con la que sí'); }
@@ -840,8 +841,12 @@
   $('ytbuscar').onclick = buscarYT;
   // Busca el video de una sola rola y solo acepta el que de verdad coincide
   let sinCupo = 0;
-  async function buscaUna(r) {
-    const k = C.clave(r); if (hallados.has(k)) return hallados.get(k); if (Date.now() < sinCupo) return '';
+  // La siguiente se busca mientras suena esta: al cambiar ya no hay espera. Solo una, para cuidar las 100 busquedas del dia
+  const buscando = new Map(); let tAdelanta = 0;
+  function adelantar() { clearTimeout(tAdelanta); tAdelanta = setTimeout(() => { if (motor.estado !== 'suena') return; const r = motor.cola[motor.repite === 'lista' && motor.i === motor.cola.length - 1 ? 0 : motor.i + 1]; if (!r) return; const f = todasFuentes(r)[0]; if (f && f.tipo === 'busca') buscaUna(r); }, 4000); }
+  function buscaUna(r) { const k = C.clave(r); if (hallados.has(k)) return Promise.resolve(hallados.get(k)); if (!buscando.has(k)) buscando.set(k, buscaEnYT(r).finally(() => buscando.delete(k))); return buscando.get(k); }
+  async function buscaEnYT(r) {
+    const k = C.clave(r); if (Date.now() < sinCupo) return '';
     try {
       const j = await google('search', { part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: '8', regionCode: 'MX', q: r.a.split(',')[0] + ' ' + r.t });
       const x = (j.items || []).find((y) => y.id && /^[\w-]{11}$/.test(y.id.videoId) && C.sirveVideo(r, texto(y.snippet.title), texto(y.snippet.channelTitle)));
