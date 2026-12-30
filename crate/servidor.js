@@ -34,9 +34,9 @@
     return {
       cfg, ping: () => pide('ping', {}, 12000),
       async rolas(avance) {
-        const s = []; for (let o = 0; ; o += 500) { const j = await pide('search3', { query: '""', songCount: 500, songOffset: o, artistCount: 0, albumCount: 0 }, 60000), l = (j.searchResult3 && j.searchResult3.song) || []; s.push(...l); if (avance) avance(s.length); if (l.length < 500) break; }
-        const raiz = raizDe(s.map((x) => x.path));
-        return s.map((x) => { const ruta = relativa(x.path, raiz); return { id: x.id, ruta, nombre: ruta.split('/').pop(), t: x.title || '', a: /^\[unknown/i.test(x.artist || '') ? '' : x.artist || '', d: x.duration || 0, g: x.genre || '', b: x.bpm || 0, y: x.year || 0, c: Date.parse(x.created) || 0 }; });
+        // Cada pagina se reduce a lo necesario antes de pedir la otra: con decenas de miles de rolas, guardar todo cerraba la app en el iPhone
+        const s = []; for (let o = 0; ; o += 500) { const j = await pide('search3', { query: '""', songCount: 500, songOffset: o, artistCount: 0, albumCount: 0 }, 60000), l = (j.searchResult3 && j.searchResult3.song) || []; for (const x of l) s.push({ id: x.id, ruta: x.path, nombre: '', t: x.title || '', a: /^\[unknown/i.test(x.artist || '') ? '' : x.artist || '', d: x.duration || 0, g: x.genre || '', b: x.bpm || 0, y: x.year || 0, c: Date.parse(x.created) || 0 }); if (avance) avance(s.length); if (l.length < 500) break; }
+        const raiz = raizDe(s.map((x) => x.ruta)); for (const x of s) { x.ruta = relativa(x.ruta, raiz); x.nombre = x.ruta.split('/').pop(); } return s;
       },
       url(id, ruta, puede) { const q = new URLSearchParams({ ...partes, id }); if (/\.aiff?$/i.test(ruta) && !puede) { q.set('format', 'mp3'); q.set('maxBitRate', '320'); } else q.set('format', 'raw'); return cfg.url + '/rest/stream?' + q; },
       portada: (id) => cfg.url + '/rest/getCoverArt?' + new URLSearchParams({ ...partes, id, size: 300 }),

@@ -178,7 +178,7 @@
   }
   async function recordarServidor() {
     const cfg = lee('crate-servidor'); if (!cfg || !cfg.url) return; srv = S.crear(cfg); let g = null; try { g = await bdDo('readonly', (s) => s.get('servidor')); } catch (e) {}
-    carpetas.biblioteca.remoto = true; if (g && Array.isArray(g.l)) { usarPC(g.l); carpetas.biblioteca.leida = g.en; } estadoPC = 'lista'; pintarTodo(); sincro(); if (!g || Date.now() - g.en > 36e5) leerServidor();
+    carpetas.biblioteca.remoto = true; if (g && Array.isArray(g.l)) { usarPC(g.l); carpetas.biblioteca.leida = g.en; } estadoPC = 'lista'; pintarTodo(); sincro(); if (!g || Date.now() - g.en > (chico.matches ? 864e5 : 36e5)) leerServidor();
   }
   async function leerServidor(dilo) {
     if (!srv || leyendoPC) return; const b = carpetas.biblioteca, yo = srv; leyendoPC = true; b.estado = 'leyendo'; b.van = 0; b.de = 0; pintarCarpetas();
@@ -443,8 +443,15 @@
   function tocarRolas(nombre, rolas, i, origen, elegida = true) {
     let r = rolas.map((x) => { const y = copia(x); delete y.manual; return y; }); const manual = motor.cola.slice(motor.i + 1).filter((x) => x.manual);
     if (mem.azar) { if (elegida) { const [x] = r.splice(i, 1); r = [x, ...revolver(r)]; } else r = revolver(r); i = 0; }
+    if (chico.matches && r.length > 1000) { r = r.slice(i, i + 1000); i = 0; } // en el celular bastan mil; al terminar sigue la radio
     r.splice(i + 1, 0, ...manual); guardar(); motor.nombre = nombre; motor.origen = origen; motor.base = rolas; motor.cargar(r, i);
   }
+  // Al azar sin elegir: revuelve toda la seccion, sin cambiar tu modo de siempre
+  function tocarAzar(nombre, rolas, origen) {
+    const ya = new Set(), l = revolver(rolas.slice()), r = [], f = claves(mem.fuera); for (const x of l) { const k = C.clave(x); if (ya.has(k) || f.has(k) || !todasFuentes(x).length) continue; ya.add(k); r.push(x); if (r.length >= 500) break; }
+    if (!r.length) { nota('Aquí no hay rolas que puedan sonar todavía'); return; } const antes = mem.azar; mem.azar = false; tocarRolas(nombre, r, 0, origen); mem.azar = antes; guardar();
+  }
+  const botonAzar = (nombre, dame, origen, texto) => { const b = crear('button', { type: 'button', className: texto ? 'amarillo conicono' : 'icono azarya', onclick: () => tocarAzar(nombre, dame(), origen) }, svg('azar'), texto || ''); if (!texto) { b.setAttribute('aria-label', 'Al azar: ' + nombre); b.title = 'Al azar'; } return b; };
   function revolver(r) { for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; }
   // La cola y el minuto se guardan para seguir donde te quedaste
   let puesta = null, largo = 0;
@@ -548,12 +555,14 @@
     const e = $('lextra'), a = esArtista(l.id); e.hidden = !a; if (!a) return e.replaceChildren(); const n = l.nombre, con = suenaCon(n), o = crear('ul', { className: 'repisa' }, ...con.map((x) => tarjeta({ nombre: x.nombre, dato: 'Artista', rolas: [x.r], semilla: x.nombre, abrir: () => ver('lista', 'artista:' + x.nombre) }))); o.setAttribute('role', 'list');
     e.replaceChildren(...(con.length ? [crear('div', { className: 'cabeza' }, crear('h2', { textContent: 'Suena con' })), o] : []), crear('button', { type: 'button', className: 'linea', textContent: 'Buscar más de ' + n, onclick: () => { $('texto').value = q = n; antes = [vista, abierta]; ver('buscar'); if (yt.clave) buscarYT(); } }));
   }
+  $('azarlista').onclick = () => { const l = lista(abierta); tocarAzar(l.nombre, visibles(l), l.id); };
+  $('azarartistas').append(botonAzar('Todos tus artistas', todoLoMio, 'azar', 'Al azar'));
   const VACIOS = { agregadas: 'Los links que pegas arriba aparecen aquí.', quedo: 'Toca el corazón de una rola nueva y se guarda aquí.', omitidas: 'Nada quedó fuera por falta de datos.', fuera: 'Lo que descartas deja de sonar y queda aquí por si cambias de idea.' };
   function pintarLista(l) {
     const v = visibles(l), seg = v.reduce((a, r) => a + (r.d || 0), 0), completa = v.length && v.every((r) => r.d), va = motor.origen === l.id && ['suena', 'cargando'].includes(motor.estado);
     const pk = l.id + '|' + l.rolas.slice(0, 30).map(imagenDe).find(Boolean); if ($('lport').dataset.k !== pk) { $('lport').dataset.k = pk; $('lport').replaceChildren(portada(l.rolas, l.id)); }
     $('lt').textContent = l.nombre; $('li').textContent = rolasN(v.length) + (completa ? ', ' + (seg >= 3600 ? Math.floor(seg / 3600) + ' h ' : '') + Math.floor(seg % 3600 / 60) + ' min' : '');
-    $('tocar').disabled = !v.length; $('tocar').setAttribute('aria-label', (va ? 'Pausar ' : 'Reproducir ') + l.nombre); $('tocar').querySelector('use').setAttribute('href', va ? DE_MENU.pausa : DE_MENU.play);
+    $('azarlista').disabled = $('tocar').disabled = !v.length; $('azarlista').setAttribute('aria-label', 'Al azar: ' + l.nombre); $('tocar').setAttribute('aria-label', (va ? 'Pausar ' : 'Reproducir ') + l.nombre); $('tocar').querySelector('use').setAttribute('href', va ? DE_MENU.pausa : DE_MENU.play);
     pon2($('tabla'), v.length ? v.slice(0, topeTabla).map((r, i) => fila(r, () => tocarLista(l.id, i, true), { n: i + 1, lista: l, ahora: true, sel: true, total: v.length })) : [crear('li', { className: 'vacio', textContent: filtro && l.rolas.length ? 'Nada aquí con “' + filtro + '”.' : VACIOS[l.id] || 'Esta lista está vacía. Guarda rolas aquí desde sus tres puntos.' })]);
     pintarExtra(l); $('mastabla').hidden = v.length <= topeTabla; $('ordena').hidden = l.rolas.length < 6; if (document.activeElement !== $('filtro')) $('filtro').value = filtro; $('orden').value = mem.orden[l.id] || '';
   }
@@ -562,25 +571,26 @@
     if (vista !== 'carpetas') return;
     const copia1 = crear('div', { className: 'carpeta' }, crear('div', {}, crear('b', { textContent: 'Copia de tus listas' }), crear('span', { textContent: srv ? 'Tu PC ya las mantiene iguales. Esto es un respaldo aparte' : 'Para pasarlas a otro aparato o tener un respaldo' })), crear('div', { className: 'fila-botones' }, crear('button', { type: 'button', textContent: 'Guardar', onclick: guardarCopia }), crear('button', { type: 'button', textContent: 'Traer', onclick: () => $('copia').click() })));
     const pc = crear('div', { className: 'carpeta' }, crear('div', {}, crear('b', { textContent: 'Tu PC' }), crear('span', { textContent: !srv ? 'Escucha la música de tu compu desde cualquier lado, también en tu celular' : estadoPC === 'lista' ? 'Conectada' + (sincroOk ? '. Tus listas están al día' : '') : fallaPC(estadoPC) })), crear('div', { className: 'fila-botones' }, crear('button', { type: 'button', textContent: !srv ? 'Conectar' : estadoPC === 'lista' ? 'Sincronizar' : 'Reintentar', onclick: async () => { if (!srv || estadoPC === 'clave') return conectarPC(); await sincro(); nota(estadoPC === 'lista' ? 'Tus listas están al día' : fallaPC(estadoPC)); } }), srv ? crear('button', { type: 'button', textContent: 'Desconectar', onclick: dejarPC }) : null));
-    $('carpetas').replaceChildren(pc, ...Object.values(carpetas).filter((c) => c.remoto || window.showDirectoryPicker).map((c) => {
+    const cz = lee('crate-cierres'), cajaC = Array.isArray(cz) && cz.length ? crear('div', { className: 'carpeta' }, crear('div', {}, crear('b', { textContent: 'Cierres inesperados' }), ...cz.slice(0, 4).map((x) => crear('span', { className: 'cierre', textContent: new Date(x.t).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + ' · ' + [x.estado === 'suena' ? 'sonaba' : 'en pausa', x.de, x.tipo, x.fondo ? 'pantalla bloqueada o en otra app' : x.vista, x.leyendo ? 'leyendo tu PC' : '', x.min + ' min abierta'].filter(Boolean).join(', ') })))) : null;
+    $('carpetas').replaceChildren(...[pc, ...Object.values(carpetas).filter((c) => c.remoto || window.showDirectoryPicker).map((c) => {
       const n = c.archivos.length.toLocaleString('es-MX'), txt = { nada: c.ayuda, leyendo: c.de ? 'Leyendo los datos de cada rola: ' + c.van.toLocaleString('es-MX') + ' de ' + c.de.toLocaleString('es-MX') + '. Puedes seguir usando Crate' : 'Buscando archivos, van ' + (c.van || 0).toLocaleString('es-MX'), lista: (c.archivos.length === 1 ? '1 rola lista' : n + ' rolas listas') + ' para sonar' + (c.id === 'biblioteca' ? resumen(c) : ''), pide: rolasN(c.archivos.length) + '. El navegador pide tu permiso para abrirlas', perdida: 'No encuentro esta carpeta. Conecta el disco o elígela otra vez', error: 'No se pudo leer la carpeta' }[c.estado];
       const b = crear('button', { type: 'button', disabled: c.estado === 'leyendo', className: noAbre(c) ? 'pide' : '', textContent: { nada: 'Elegir carpeta', leyendo: 'Leyendo', lista: 'Actualizar', pide: 'Dar permiso', perdida: 'Reintentar', error: 'Elegir carpeta' }[c.estado], onclick: () => c.estado === 'lista' ? leerCarpeta(c) : noAbre(c) ? permiso(c) : conectar(c) });
       const otra = !c.remoto && (c.estado === 'lista' || c.estado === 'perdida') ? crear('button', { type: 'button', textContent: 'Agregar carpeta', onclick: () => conectar(c) }) : null, ds = c.dirs || [], quita = otra && ds.length ? crear('button', { type: 'button', textContent: 'Quitar', onclick: () => { const l = ds.length > 1 ? ds.slice(1) : ds, m = quita.getBoundingClientRect(); abrirMenu(l.map((x) => ['Quitar ' + x.h.name, () => quitarCarpeta(c, x)]), m.right, m.bottom, quita); } }) : null;
       return crear('div', { className: 'carpeta' }, crear('div', {}, crear('b', { textContent: c.nombre }), crear('span', { textContent: txt })), crear('div', { className: 'fila-botones' }, b, otra, quita));
-    }), copia1);
+    }), copia1, cajaC].filter(Boolean));
   }
   // ---------- Inicio: accesos a todo y repisas ----------
   const ultimas = (() => { const l = lee('crate-ultimas'); return Array.isArray(l) ? l.filter((x) => typeof x === 'string') : []; })();
   const sv = (ic) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', '#i-' + ic); s.setAttribute('aria-hidden', 'true'); s.append(u); return s; };
   const videoDe = (r) => (r.yt || hallados.get(C.clave(r)) || '');
   // Portada: la imagen del video si la rola tiene; si no, tu luna en una fase distinta para cada una
-  const portadaPC = (r) => { const id = srv && r.archivo && idsPC.get(r.archivo); return id ? srv.portada(id) : ''; };
-  const imagenDe = (r) => { const p = portadaPC(r); if (p) return p; const v = videoDe(r); return v ? 'https://i.ytimg.com/vi/' + v + '/mqdefault.jpg' : ''; };
+  // Tu musica de la PC lleva siempre tu luna; los videos, su imagen
+  const imagenDe = (r) => { if (r.archivo) return ''; const v = videoDe(r); return v ? 'https://i.ytimg.com/vi/' + v + '/mqdefault.jpg' : ''; };
   // El video de YouTube mide 320; menos de 200 es su imagen de "no existe". Si tu archivo no trae portada, se prueba con el video
   function foto(r) { const i = crear('img', { alt: '', loading: 'lazy', decoding: 'async', width: 320, height: 180, referrerPolicy: 'no-referrer' }), otra = () => { const v = videoDe(r); if (v && !i.src.includes('ytimg')) i.src = 'https://i.ytimg.com/vi/' + v + '/mqdefault.jpg'; else i.remove(); }; i.onerror = otra; i.onload = () => { if (i.src.includes('ytimg') && i.naturalWidth < 200) otra(); }; i.src = imagenDe(r); return i; }
   function portada(rolas, semilla) {
-    let n = 7; for (const x of String(semilla)) n = (n * 31 + x.charCodeAt(0)) >>> 0; const e = crear('span', { className: 'portada p' + n % 3 }), NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), c = document.createElementNS(NS, 'circle'), p = document.createElementNS(NS, 'path');
-    s.setAttribute('viewBox', '0 0 800 800'); s.setAttribute('aria-hidden', 'true'); for (const [k, v] of [['cx', 400], ['cy', 400], ['r', 349]]) c.setAttribute(k, v); p.setAttribute('d', C.luz(.35 + n % 6 / 10)); const m = document.createElementNS(NS, 'image'); for (const [k, v] of [['href', 'moon_face.png'], ['width', 800], ['height', 800]]) m.setAttribute(k, v); s.append(c, p, m); e.append(s);
+    // Una sola imagen chica de fondo: cien lunas en pantalla no deben pesar en el celular
+    let n = 7; for (const x of String(semilla)) n = (n * 31 + x.charCodeAt(0)) >>> 0; const e = crear('span', { className: 'portada p' + n % 3 });
     const con = rolas.slice(0, 30).find(imagenDe); if (con) e.append(foto(con)); return e;
   }
   function tarjeta({ nombre, dato, rolas, semilla, abrir, tocar, va }) {
@@ -594,14 +604,16 @@
     const foco = document.activeElement && document.activeElement.closest('#v-inicio button'), quien = foco && [...document.querySelectorAll('#v-inicio button')].indexOf(foco);
     $('accesos').replaceChildren(...acc.map(([ic, t, d, f]) => crear('button', { type: 'button', onclick: f }, sv(ic), crear('span', {}, crear('b', { textContent: t }), d ? crear('small', { textContent: d }) : null))));
     const lis = (l) => tarjeta({ nombre: l.nombre, dato: rolasN(n(l)), rolas: l.rolas, semilla: l.id, abrir: () => ver('lista', l.id), tocar: n(l) ? () => motor.origen === l.id && motor.fuente ? motor.alternar() : tocarLista(l.id) : null, va: motor.origen === l.id && !!motor.fuente });
-    const rep = (t, hijos, todo) => { if (!hijos.length) return null; const o = crear('ul', { className: 'repisa' }, ...hijos); o.setAttribute('role', 'list'); return crear('section', { className: 'estante' }, crear('div', { className: 'cabeza' }, crear('h2', { textContent: t }), todo ? crear('button', { type: 'button', className: 'vertodo', textContent: 'Ver todo', onclick: todo }) : null), o); };
+    if (!$('azartodo').firstChild) $('azartodo').append(botonAzar('Toda tu música', todoLoMio, 'azar', 'Al azar'));
+    const juntas = (ls) => () => ls.flatMap((l) => l.rolas), rep = (t, hijos, todo, dame) => { if (!hijos.length) return null; const o = crear('ul', { className: 'repisa' }, ...hijos); o.setAttribute('role', 'list'); return crear('section', { className: 'estante' }, crear('div', { className: 'cabeza' }, crear('h2', { textContent: t }), crear('span', { className: 'fila-botones' }, dame ? botonAzar(t, dame, 'azar') : null, todo ? crear('button', { type: 'button', className: 'vertodo', textContent: 'Ver todo', onclick: todo }) : null)), o); };
     const ab = (l) => l && (n(l) || !['agregadas', 'quedo'].includes(l.id)), sigue = ultimas.map(de).filter(ab).slice(0, 10), pos = [...$('repisas').querySelectorAll('.repisa')].map((x) => x.scrollLeft);
+    const nuevasL = todas.filter((l) => ['Música nueva', 'Llegaron a tu correo'].includes(l.grupo) && ab(l)), miasL = todas.filter((l) => mem.mias.some((m) => m.id === l.id)), solasL = todas.filter((l) => l.grupo === 'Se llenan solas');
     $('repisas').replaceChildren(...[
-      rep('Sigue escuchando', sigue.map(lis)),
-      rep('Escuchadas hace poco', recientes.slice(0, 12).map((r, i) => tarjeta({ nombre: r.t, dato: r.a, rolas: [r], semilla: r.a + r.t, abrir: () => tocarLista('recientes', i, true), va: motor.rola && C.clave(motor.rola) === C.clave(r) })), () => ver('lista', 'recientes')),
-      rep('Música nueva', todas.filter((l) => ['Música nueva', 'Llegaron a tu correo'].includes(l.grupo) && ab(l)).map(lis)),
-      rep('Tus playlists', todas.filter((l) => mem.mias.some((m) => m.id === l.id)).slice(0, 24).map(lis), chico.matches ? () => ver('listas') : null),
-      rep('Se llenan solas', todas.filter((l) => l.grupo === 'Se llenan solas').map(lis))].filter(Boolean));
+      rep('Sigue escuchando', sigue.map(lis), null, juntas(sigue)),
+      rep('Escuchadas hace poco', recientes.slice(0, 12).map((r, i) => tarjeta({ nombre: r.t, dato: r.a, rolas: [r], semilla: r.a + r.t, abrir: () => tocarLista('recientes', i, true), va: motor.rola && C.clave(motor.rola) === C.clave(r) })), () => ver('lista', 'recientes'), () => recientes),
+      rep('Música nueva', nuevasL.map(lis), null, juntas(nuevasL)),
+      rep('Tus playlists', miasL.slice(0, 24).map(lis), chico.matches ? () => ver('listas') : null, juntas(miasL)),
+      rep('Se llenan solas', solasL.map(lis), null, juntas(solasL))].filter(Boolean));
     if (!mem.mias.length) $('repisas').append(crear('section', { className: 'estante' }, crear('div', { className: 'cabeza' }, crear('h2', { textContent: 'Tus playlists' })), crear('div', { className: 'fila-botones' }, crear('button', { type: 'button', className: 'linea', textContent: 'Traer de Spotify', onclick: () => $('spotify').click() }), crear('button', { type: 'button', className: 'linea', textContent: 'Nueva lista', onclick: () => $('nueva').click() }))));
     [...$('repisas').querySelectorAll('.repisa')].forEach((x, i) => { if (pos[i]) x.scrollLeft = pos[i]; }); if (quien >= 0 && foco) { const b = document.querySelectorAll('#v-inicio button')[quien]; if (b) b.focus({ preventScroll: true }); }
   }
@@ -928,5 +940,10 @@
   if ('mediaSession' in navigator) for (const [a, f] of [['play', () => { if (motor.estado !== 'suena' && motor.estado !== 'cargando') motor.alternar(); }], ['pause', () => { if (motor.estado === 'suena' || motor.estado === 'cargando') motor.alternar(); }], ['nexttrack', () => motor.siguiente()], ['previoustrack', () => motor.anterior()]]) { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) {} }
   let anotada = 0, tic = 0; setInterval(() => { if (!motor.fuente) return; reloj(); if (motor.estado === 'suena' && !retoma) ultimo = motor.tiempo().s; motor.latido(); if (motor.estado === 'suena' && ultimo > 15 && anotada !== motor.turno) { anotada = motor.turno; anotar(motor.rola); if (vista === 'lista' && abierta === 'recientes') pintarTodo(); else pintarListas(listas()); } if (motor.estado === 'suena' && ++tic % 10 === 0) guardarMinuto(motor.tiempo().s); }, 500);
   if (!retomar()) dejarLista(); if (motor.origen && motor.origen !== 'busqueda') abierta = motor.origen; desdeHash(); recordarCarpetas();
-  window.__crate = { contar: (k) => conteo.mas(k), motor, carpetas, ver, sincro, mem: () => mem, conteo, dormirEn: (ms) => { dormir = { fin: Date.now() + ms }; } };
+  const cierres = (() => { const l = lee('crate-cierres'); return Array.isArray(l) ? l : []; })(), desdeH = Date.now();
+  { const u = lee('crate-latido'); if (u && u.t && !u.bien) { cierres.unshift(u); cierres.length = Math.min(cierres.length, 8); pon('crate-cierres', cierres); } }
+  let adios = false; addEventListener('pageshow', () => { adios = false; });
+  const latir = (bien) => { if (adios && !bien) return; if (bien === 'adios') adios = true; const r = motor.rola; pon('crate-latido', { t: Date.now(), min: Math.round((Date.now() - desdeH) / 6e4), vista, estado: motor.estado, de: motor.fuente ? motor.fuente.tipo : '', tipo: r && r.archivo ? r.archivo.split('.').pop().toLowerCase() : '', fondo: document.hidden, leyendo: leyendoPC, cola: motor.cola.length, bib: carpetas.biblioteca.archivos.length, ...(bien ? { bien: 1 } : {}) }); };
+  setInterval(() => latir(document.hidden && motor.estado !== 'suena'), 5000); addEventListener('pagehide', () => latir('adios')); document.addEventListener('visibilitychange', () => latir(document.hidden && motor.estado !== 'suena'));
+  window.__crate = { cierres, contar: (k) => conteo.mas(k), motor, carpetas, ver, sincro, mem: () => mem, conteo, dormirEn: (ms) => { dormir = { fin: Date.now() + ms }; } };
 })();

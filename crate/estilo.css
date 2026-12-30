@@ -246,3 +246,12 @@ dialog .fila-botones{justify-content:flex-end;margin-top:18px}
 @media(max-width:760px){#lport .portada{width:84px}.abierta{flex-wrap:nowrap}.toca>.portada{width:46px;height:46px}.toca .num{display:none}}
 .abierta>#lport{flex:none}#pfoto:empty{display:none}
 @media(max-width:760px){#lport .portada{width:72px}.abierta .grande{width:52px;height:52px}.abierta{gap:12px}.abierta h1{font-size:28px}}
+
+/* Al azar */
+.saluda{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}.saluda h1{margin:0}#saludo{margin-bottom:0}
+.conicono{display:inline-flex;align-items:center;gap:9px;white-space:nowrap}.conicono svg{width:19px;height:19px}
+.azarya{background:var(--capa);border-radius:50%;color:var(--luna)}.azarya:hover{background:var(--alta)}.estante .fila-botones{flex-wrap:nowrap}
+.portada{background-image:url(luna-160.png);background-size:78%;background-position:center;background-repeat:no-repeat}
+@media(max-width:760px){.abierta{gap:9px}}
+.portada.p1{background-color:#4A3F0C;background-image:url(luna-160.png);background-size:78%;background-position:center;background-repeat:no-repeat}.portada.p2{background-color:#12472E;background-image:url(luna-160.png);background-size:78%;background-position:center;background-repeat:no-repeat}@media(max-width:760px){.abierta h1{font-size:25px}#lport .portada{width:60px}}
+.cierre{display:block;font-size:14px;margin-top:4px}
