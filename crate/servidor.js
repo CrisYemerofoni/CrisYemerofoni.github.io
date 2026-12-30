@@ -39,6 +39,7 @@
         return s.map((x) => { const ruta = relativa(x.path, raiz); return { id: x.id, ruta, nombre: ruta.split('/').pop(), t: x.title || '', a: /^\[unknown/i.test(x.artist || '') ? '' : x.artist || '', d: x.duration || 0, g: x.genre || '', b: x.bpm || 0, y: x.year || 0, c: Date.parse(x.created) || 0 }; });
       },
       url(id, ruta, puede) { const q = new URLSearchParams({ ...partes, id }); if (/\.aiff?$/i.test(ruta) && !puede) { q.set('format', 'mp3'); q.set('maxBitRate', '320'); } else q.set('format', 'raw'); return cfg.url + '/rest/stream?' + q; },
+      portada: (id) => cfg.url + '/rest/getCoverArt?' + new URLSearchParams({ ...partes, id, size: 300 }),
       // Tus listas viajan en el comentario de una playlist privada de tu propio servidor
       async leer() { const l = ((await pide('getPlaylists')).playlists || {}).playlist || [], p = l.find((x) => x.name === NOMBRE); if (!p) return null; idLista = p.id; const c = (await pide('getPlaylist', { id: p.id })).playlist.comment; if (!c) return null; try { return JSON.parse(c); } catch (e) { return null; } },
       async escribir(doc) { if (!idLista) { const j = await pide('createPlaylist', { name: NOMBRE }); idLista = j.playlist.id; } await pide('updatePlaylist', { playlistId: idLista, comment: JSON.stringify(doc), public: 'false' }, 60000); }

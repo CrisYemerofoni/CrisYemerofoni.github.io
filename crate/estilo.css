@@ -160,7 +160,7 @@ dialog .fila-botones{justify-content:flex-end;margin-top:18px}
 .ordena input{flex:1 1 180px;max-width:360px}
 .ordena input::placeholder{color:var(--gris);opacity:1}
 .ordena input::-webkit-search-cancel-button{filter:invert(1) grayscale(1)}
-@media(hover:hover) and (min-width:1024px){.art:hover{color:var(--tinta);text-decoration:underline}}
+@media(hover:hover) and (min-width:1180px){.art:hover{color:var(--tinta);text-decoration:underline}}
 .rolas>li.sel,.rolas>li.sel:hover,.rolas>li.sel:focus-within{background:#3D3714}
 @media(hover:none){.rolas>li:not(.sel):hover{background:none}}
 .rolas>li.antes{box-shadow:inset 0 3px 0 var(--luna)}.rolas>li.despues{box-shadow:inset 0 -3px 0 var(--luna)}
@@ -235,3 +235,14 @@ dialog .fila-botones{justify-content:flex-end;margin-top:18px}
 @media(max-width:760px){.irinicio{display:none!important}.accesos{grid-template-columns:1fr 1fr;gap:8px}.accesos button{padding:0 12px;gap:11px;min-height:58px}.accesos b{font-size:16px}.tarjeta{flex-basis:146px}.toca-ya{width:42px;height:42px;right:14px;top:92px}.estante{margin-top:24px}.estante h2{font-size:22px}#v-sonando{padding-top:8px}}
 @media(max-width:340px){.accesos small{display:none}}
 .estante .cabeza{padding:0}.portada svg{width:74%;height:74%}.portada circle{fill:#141114}.portada path{fill:#F7E58A}.portada.p1{background:#4A3F0C}.portada.p1 circle{fill:#141114}.portada.p1 path{fill:#F7E58A}.portada.p2{background:#12472E}.portada.p2 circle{fill:#141114}
+
+/* Portadas, artista y busqueda */
+.toca>.portada{width:44px;height:44px;flex-shrink:0;border-radius:6px}.corta .portada{display:none}
+#lport .portada{width:132px;border-radius:12px}#lport{flex-shrink:0}
+#pfoto .portada{width:52px;border-radius:8px}#pfoto{flex-shrink:0}
+#radio{padding:0 10px;color:var(--gris)}#radio[aria-pressed=true]{color:var(--luna)}
+#bexplora:empty{display:none}#lextra{margin-top:36px}
+@media(max-width:1100px){#pfoto{display:none}}
+@media(max-width:760px){#lport .portada{width:84px}.abierta{flex-wrap:nowrap}.toca>.portada{width:46px;height:46px}.toca .num{display:none}}
+.abierta>#lport{flex:none}#pfoto:empty{display:none}
+@media(max-width:760px){#lport .portada{width:72px}.abierta .grande{width:52px;height:52px}.abierta{gap:12px}.abierta h1{font-size:28px}}

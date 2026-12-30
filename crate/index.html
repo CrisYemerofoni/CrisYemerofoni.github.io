@@ -9,8 +9,14 @@
 <meta name="description" content="Tu música en un solo lugar, sin importar de dónde venga.">
 <title>Crate</title>
 <link rel="icon" href="moon_logo.png">
+<link rel="apple-touch-icon" href="icono-180.png">
+<link rel="manifest" href="manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Crate">
 <link rel="preload" href="titulos.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="estilo.css?v=11">
+<link rel="stylesheet" href="estilo.css?v=12">
 </head>
 <body data-vista="lista">
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
@@ -58,7 +64,7 @@
 
   <main id="centro">
     <section id="v-lista" class="vista">
-      <div class="abierta">
+      <div class="abierta"><div id="lport" aria-hidden="true"></div>
         <button type="button" id="tocar" class="redondo grande" aria-label="Reproducir la lista"><svg aria-hidden="true"><use href="#i-play"/></svg></button>
         <div><h1 id="lt" tabindex="-1"></h1><p id="li"></p></div>
         <button type="button" id="opclista" class="mas" aria-label="Opciones de esta lista" aria-haspopup="menu"><svg aria-hidden="true"><use href="#i-mas"/></svg></button>
@@ -66,11 +72,14 @@
       <div id="ordena" class="ordena" hidden><label class="oculto" for="filtro">Filtrar en esta lista</label><input id="filtro" type="search" placeholder="Filtrar en esta lista" autocomplete="off" spellcheck="false"><label class="oculto" for="orden">Ordenar</label><select id="orden"><option value="">Orden de la lista</option><option value="t">Título</option><option value="a">Artista</option><option value="d">Duración</option></select></div>
       <ol id="tabla" class="rolas"></ol>
       <button type="button" id="mastabla" class="linea" hidden>Ver más</button>
+      <div id="lextra" class="estante" hidden></div>
+      
     </section>
 
     <section id="v-buscar" class="vista" hidden>
       <h1 id="bt">Buscar</h1>
       <p id="bnada" class="vacio"></p>
+      <div id="bexplora"></div>
       <div id="gl" hidden><h2>En tus listas</h2><ol id="rl" class="rolas"></ol></div>
       <div id="gb" hidden><h2>En tu biblioteca</h2><ol id="rb" class="rolas"></ol><button type="button" id="masbib" class="linea" hidden>Ver más</button></div>
       <div id="gy" hidden>
@@ -114,6 +123,7 @@
     <div id="caja" class="caja" hidden><div id="cajayt" hidden><div id="yt"></div></div><div id="cajasc" hidden></div></div>
     <section class="cola" aria-label="Cola">
       <div class="cabeza"><h2>Sigue</h2><p id="cuantas"></p></div>
+      <button type="button" id="radio" class="vertodo" aria-pressed="true"></button>
       <ol id="lista" class="rolas corta"></ol>
     </section>
   </aside>
@@ -121,6 +131,7 @@
   <footer class="repro" aria-label="Reproductor">
     <div class="pista">
       <button type="button" id="aluna" aria-label="Ver la luna en grande"><svg viewBox="30 0 740 800" aria-hidden="true"><circle cx="400" cy="400" r="349" fill="#373433"/><path id="luz" fill="#F7E58A"/><image href="moon_face.png" width="800" height="800"/></svg></button>
+      <span id="pfoto" aria-hidden="true"></span>
       <p><b id="t"></b><span id="desde" role="status"></span></p>
     </div>
     <div class="medio">
@@ -156,10 +167,10 @@
 <dialog id="dlg" aria-labelledby="dt"><form method="dialog"><h2 id="dt"></h2><div id="dtxt"></div><label for="dcampo" id="detiqueta"></label><input id="dcampo" autocomplete="off" spellcheck="false" required><div class="fila-botones"><button type="button" id="dno" class="linea">Cancelar</button><button type="submit" id="dsi" class="amarillo"></button></div></form></dialog>
 <div id="nota" class="nota" role="status" hidden><span></span><button type="button" hidden>Deshacer</button></div>
 <noscript>Crate necesita JavaScript para reproducir.</noscript>
-<script src="listas.js?v=11"></script>
-<script src="core.js?v=11"></script>
-<script src="datos.js?v=11"></script>
-<script src="servidor.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<script src="listas.js?v=12"></script>
+<script src="core.js?v=12"></script>
+<script src="datos.js?v=12"></script>
+<script src="servidor.js?v=12"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
