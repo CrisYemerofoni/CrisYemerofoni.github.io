@@ -272,3 +272,6 @@ dialog .fila-botones{justify-content:flex-end;margin-top:18px}
 @media(max-width:760px){#mezcla{flex-basis:100%;min-height:72px;padding:10px 16px;gap:13px}#mezcla b{font-size:18px}}
 #mezcla img{box-sizing:content-box;width:26px;height:34px;padding:9px 13px;border-radius:50%;background:var(--fondo)}
 #azartodo .amarillo{background:none;color:var(--tinta);border:1px solid var(--borde)}#azartodo .amarillo svg{color:var(--luna)}
+/* Un titulo de una sola palabra larga (Unreleased) no se parte en celular */
+@media(max-width:429px){#lport{display:none}}
+@media(max-width:350px){.abierta h1{font-size:22px}}

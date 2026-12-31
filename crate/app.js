@@ -324,6 +324,38 @@
   }
   function mostrar(q) { const v = q === 'yt' || q === 'sc'; $('caja').hidden = !v; $('cajayt').hidden = q !== 'yt'; $('cajasc').hidden = q !== 'sc'; document.body.classList.toggle('convideo', v); }
 
+  // ---------- YemeroFoni: lo lanzado en Spotify y lo que solo esta en SoundCloud ----------
+  const K = window.CrateCatalogo, PERFIL = 'https://soundcloud.com/yemero-foni', SOLOSC = ['yf-sets', 'yf-todo'];
+  let miSC = (() => { const x = lee('crate-sc'); return x && Array.isArray(x.l) ? { en: +x.en || 0, l: x.l.filter((r) => buena(r) && r.sc) } : { en: 0, l: [] }; })(), yfV = null, leyendoSC = false;
+  function listasYF() {
+    if (yfV) return yfV; const p = K.separa(miSC.l), g = 'YemeroFoni';
+    yfV = [{ id: 'yf-released', nombre: 'Released', grupo: g, rolas: p.lanzadas }, { id: 'yf-unreleased', nombre: 'Unreleased', grupo: g, rolas: p.ineditas }];
+    if (p.sets.length) yfV.push({ id: 'yf-sets', nombre: 'Tus sets y mezclas', grupo: g, rolas: p.sets }); if (miSC.l.length) yfV.push({ id: 'yf-todo', nombre: 'Todo tu SoundCloud', grupo: g, rolas: miSC.l }); return yfV;
+  }
+  async function leerSC(url, avisa) { if (!(window.SC && window.SC.Widget)) await guion('https://w.soundcloud.com/player/api.js'); return K.leer(url, avisa); }
+  async function traerMiSC(aMano) {
+    if (leyendoSC) { if (aMano) nota('Ya lo estoy leyendo'); return; } leyendoSC = true; let l = null; if (aMano) nota('Leyendo tu SoundCloud. Puedes seguir usando Crate');
+    try { l = await leerSC(PERFIL); } catch (e) { /* sin red: se queda lo que habia */ } leyendoSC = false;
+    // Una lectura a medias no borra lo que ya estaba
+    if (!l || !l.length || (l.length < miSC.l.length * .7 && !aMano)) { if (aMano || (!miSC.l.length && SOLOYF())) nota('No pude leer tu SoundCloud. Revisa tu conexión e inténtalo otra vez'); pintarTodo(); return; }
+    const antes = new Set(miSC.l.map((r) => r.sc)), nuevas = l.filter((r) => !antes.has(r.sc)).length; miSC = { en: Date.now(), l }; yfV = null; pon('crate-sc', miSC); pintarTodo();
+    if (aMano) nota(antes.size ? (nuevas ? nuevas + (nuevas === 1 ? ' nueva' : ' nuevas') + ' de tu SoundCloud' : 'Tu SoundCloud está al día') : l.length + ' publicaciones de tu SoundCloud');
+  }
+  const SOLOYF = () => vista === 'lista' && String(abierta).startsWith('yf-');
+  // En la compu se pone al dia solo; en el celular, al abrir una de estas listas, para no cargarlo al entrar
+  function alDiaSC() { if (navigator.onLine === false || leyendoSC || Date.now() - miSC.en < 3 * 864e5) return; if (SOLOYF() || !chico.matches) traerMiSC(); }
+  // Un perfil o una playlist de SoundCloud se vuelve una lista tuya
+  const COLECCION = /^https?:\/\/(?:www\.|m\.)?soundcloud\.com\/([\w-]+)(\/sets\/[\w-]+)?\/?(?:\?\S*)?$/i, NOPERFIL = /^(discover|search|stream|you|upload|charts|pages|feed|settings|messages|notifications)$/i;
+  async function traerColeccion(m) {
+    const u = 'https://soundcloud.com/' + m[1] + (m[2] || ''); if (u === PERFIL) { $('texto').value = q = ''; ver('lista', 'yf-todo'); if (!miSC.l.length || Date.now() - miSC.en > 6e5) traerMiSC(true); return; }
+    if (leyendoSC) { nota('Estoy leyendo otra lista de SoundCloud. Inténtalo en un momento'); return; } leyendoSC = true; $('texto').value = q = ''; nota('Leyendo SoundCloud. Puedes seguir usando Crate'); let l = null;
+    try { l = await leerSC(u); } catch (e) { /* sin red */ } leyendoSC = false; if (!l || !l.length) { nota('No pude leer ese link de SoundCloud. Puede ser privado o ya no existir'); return; }
+    const nombre = m[2] ? legible(m[2].split('/').pop()) : l[0].a && l.every((r) => r.a === l[0].a) ? l[0].a : legible(m[1]), ks = claves(l), x = mem.mias.find((y) => y.de === u || (!y.sp && y.nombre === nombre.slice(0, 80) && y.rolas.some((r) => ks.has(C.clave(r)))));
+    if (x) { const ya = claves(x.rolas); x.rolas.push(...l.filter((r) => !ya.has(C.clave(r)))); } else mem.mias.push({ id: 'm' + Date.now().toString(36), nombre: nombre.slice(0, 80), de: u, rolas: l });
+    guardar(); ver('lista', (x || mem.mias[mem.mias.length - 1]).id); nota(rolasN(l.length) + ' de SoundCloud en ' + nombre);
+  }
+  const legible = (t) => { const x = t.replace(/[-_]+/g, ' ').trim(); return x.charAt(0).toUpperCase() + x.slice(1); };
+
   // ---------- Listas ----------
   const esta = (l, r) => l.includes(C.clave(r));
   const copia = (r) => ({ ...r });
@@ -336,7 +368,7 @@
     const l = []; if (carpetas.biblioteca.archivos.length) l.push({ id: 'biblioteca', nombre: 'Tu biblioteca', grupo: 'Tuyas', rolas: biblioteca() });
     l.push(...mem.mias.filter((x) => !x.sp).map((x) => ({ ...x, grupo: 'Tuyas' })), { id: 'agregadas', nombre: 'Agregadas', grupo: 'Tuyas', rolas: mem.agregadas });
     if (recientes.length) l.push({ id: 'recientes', nombre: 'Escuchadas hace poco', grupo: 'Tuyas', rolas: recientes });
-    const sp = mem.mias.filter((x) => x.sp).map((x) => ({ ...x, grupo: 'De Spotify' })); l.push(...inteligentes([...l.filter((x) => x.id !== 'recientes'), ...sp]), ...sp);
+    const yf = listasYF(), sp = mem.mias.filter((x) => x.sp).map((x) => ({ ...x, grupo: 'De Spotify' })); l.push(...yf, ...inteligentes([...l.filter((x) => x.id !== 'recientes' && !SOLOSC.includes(x.id)), ...yf.slice(0, 2), ...sp]), ...sp);
     // Me gusta junta la musica nueva; lo que marcas de tu propia biblioteca va aparte
     const tuya = (r) => r.carpeta === 'biblioteca', favoritas = mem.quedo.filter(tuya); if (favoritas.length) l.splice(l[0].id === 'biblioteca' ? 1 : 0, 0, { id: 'favoritas', nombre: 'Favoritas', grupo: 'Tuyas', rolas: favoritas });
     l.push({ id: 'quedo', nombre: 'Me gusta', grupo: 'Música nueva', rolas: mem.quedo.filter((r) => !tuya(r)) });
@@ -395,7 +427,7 @@
     vCache = { ks, v }; return v;
   }
   const esGenero = (id) => String(id).startsWith('genero:'), virtual = (id) => esArtista(id) ? deArtista(id) : esGenero(id) ? deGenero(id) : null;
-  const propias = (l) => !['fuera', 'omitidas', 'recientes'].includes(l.id) && l.grupo !== 'Se llenan solas';
+  const propias = (l) => !['fuera', 'omitidas', 'recientes', ...SOLOSC].includes(l.id) && l.grupo !== 'Se llenan solas';
   const todoLoMio = () => acervo([...listas().filter((l) => propias(l) && l.id !== 'descubiertas'), { rolas: mem.quedo }]);
   function deGenero(id) { const g = id.slice(7), k = C.norm(g); return { id, nombre: g, grupo: 'Géneros', rolas: todoLoMio().filter((r) => C.norm(r.g) === k) }; }
   function generos() { const m = new Map(); for (const r of todoLoMio()) if (r.g) { const k = C.norm(r.g), x = m.get(k); if (x) x.rolas.push(r); else m.set(k, { nombre: r.g, rolas: [r] }); } return [...m.values()].sort((a, b) => b.rolas.length - a.rolas.length); }
@@ -620,7 +652,7 @@
     const pk = l.id + '|' + l.rolas.slice(0, 30).map(imagenDe).find(Boolean); if ($('lport').dataset.k !== pk) { $('lport').dataset.k = pk; $('lport').replaceChildren(portada(l.rolas, l.id)); }
     $('lt').textContent = l.nombre; $('li').textContent = rolasN(v.length) + (completa ? ', ' + (seg >= 3600 ? Math.floor(seg / 3600) + ' h ' : '') + Math.floor(seg % 3600 / 60) + ' min' : '');
     $('azarlista').disabled = $('tocar').disabled = !v.length; $('azarlista').setAttribute('aria-label', 'Al azar: ' + l.nombre); $('tocar').setAttribute('aria-label', (va ? 'Pausar ' : 'Reproducir ') + l.nombre); $('tocar').querySelector('use').setAttribute('href', va ? DE_MENU.pausa : DE_MENU.play);
-    pon2($('tabla'), v.length ? v.slice(0, topeTabla).map((r, i) => fila(r, () => tocarLista(l.id, i, true), { n: i + 1, lista: l, ahora: true, sel: true, total: v.length })) : [crear('li', { className: 'vacio', textContent: filtro && l.rolas.length ? 'Nada aquí con “' + filtro + '”.' : VACIOS[l.id] || 'Esta lista está vacía. Guarda rolas aquí desde sus tres puntos.' })]);
+    pon2($('tabla'), v.length ? v.slice(0, topeTabla).map((r, i) => fila(r, () => tocarLista(l.id, i, true), { n: i + 1, lista: l, ahora: true, sel: true, total: v.length })) : [crear('li', { className: 'vacio', textContent: filtro && l.rolas.length ? 'Nada aquí con “' + filtro + '”.' : l.grupo === 'YemeroFoni' ? (leyendoSC ? 'Leyendo tu SoundCloud. Tarda unos segundos.' : 'Abre los tres puntos y elige Actualizar desde SoundCloud.') : VACIOS[l.id] || 'Esta lista está vacía. Guarda rolas aquí desde sus tres puntos.' })]);
     pintarExtra(l); $('mastabla').hidden = v.length <= topeTabla; $('ordena').hidden = l.rolas.length < 6; if (document.activeElement !== $('filtro')) $('filtro').value = filtro; $('orden').value = mem.orden[l.id] || '';
   }
   const resumen = (c) => { const x = [], m = (n) => n.toLocaleString('es-MX'); if (c.cortas) x.push(m(c.cortas) + (c.cortas === 1 ? ' sample o audio' : ' samples o audios') + ' de menos de un minuto'); if (c.saltadas) x.push(m(c.saltadas) + (c.saltadas === 1 ? ' carpeta' : ' carpetas') + ' de Ableton, samples, stems o packs'); if (c.proyectos) x.push(m(c.proyectos) + (c.proyectos === 1 ? ' proyecto' : ' proyectos') + ' de Ableton'); if (c.iguales) x.push(m(c.iguales) + (c.iguales === 1 ? ' repetida' : ' repetidas')); if (c.omitidas.length) x.push(m(c.omitidas.length) + ' sin artista o título (en la lista Sin datos)'); return x.length ? '. Omití ' + x.join(', ') : ''; };
@@ -642,7 +674,7 @@
   const videoDe = (r) => (r.yt || hallados.get(C.clave(r)) || '');
   // Portada: la imagen del video si la rola tiene; si no, tu luna en una fase distinta para cada una
   // Tu musica de la PC lleva siempre tu luna; los videos, su imagen
-  const imagenDe = (r) => { if (r.archivo) return ''; const v = videoDe(r); return v ? 'https://i.ytimg.com/vi/' + v + '/mqdefault.jpg' : ''; };
+  const imagenDe = (r) => { if (r.archivo) return ''; if (r.art && /^https:\/\/[\w.-]+\.sndcdn\.com\//.test(r.art)) return r.art; const v = videoDe(r); return v ? 'https://i.ytimg.com/vi/' + v + '/mqdefault.jpg' : ''; };
   // El video de YouTube mide 320; menos de 200 es su imagen de "no existe". Si tu archivo no trae portada, se prueba con el video
   function foto(r) { const i = crear('img', { alt: '', loading: 'lazy', decoding: 'async', width: 320, height: 180, referrerPolicy: 'no-referrer' }), otra = () => { const v = videoDe(r); if (v && !i.src.includes('ytimg')) i.src = 'https://i.ytimg.com/vi/' + v + '/mqdefault.jpg'; else i.remove(); }; i.onerror = otra; i.onload = () => { if (i.src.includes('ytimg') && i.naturalWidth < 200) otra(); }; i.src = imagenDe(r); return i; }
   function portada(rolas, semilla) {
@@ -669,6 +701,7 @@
     $('repisas').replaceChildren(...[
       rep('Sigue escuchando', sigue.map(lis), null, juntas(sigue)),
       rep('Escuchadas hace poco', recientes.slice(0, 12).map((r, i) => tarjeta({ nombre: r.t, dato: r.a, rolas: [r], semilla: r.a + r.t, abrir: () => tocarLista('recientes', i, true), va: motor.rola && C.clave(motor.rola) === C.clave(r) })), () => ver('lista', 'recientes'), () => recientes),
+      rep('YemeroFoni', todas.filter((l) => l.grupo === 'YemeroFoni' && (n(l) || l.id === 'yf-unreleased')).map(lis), null, () => listasYF().slice(0, 2).flatMap((l) => l.rolas)),
       rep('Música nueva', nuevasL.map(lis), null, juntas(nuevasL)),
       rep('Tus playlists', miasL.slice(0, 24).map(lis), chico.matches ? () => ver('listas') : null, juntas(miasL)),
       rep('Se llenan solas', solasL.map(lis), null, juntas(solasL))].filter(Boolean));
@@ -687,7 +720,7 @@
     for (const x of ['lista', 'buscar', 'inicio', 'sonando', 'carpetas', 'artistas']) $('v-' + x).hidden = x !== v;
     const cual = v === 'lista' || v === 'carpetas' || v === 'artistas' ? 'listas' : v; document.querySelectorAll('[data-ir]').forEach((b) => { if (b.dataset.ir === cual) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     const h = '#' + v + (v === 'lista' ? '/' + encodeURIComponent(abierta) : ''); if (!sinHistoria && location.hash !== h) history.pushState(null, '', h);
-    pintarTodo(); if (cambia) { $('centro').scrollTop = 0; if (chico.matches) scrollTo(0, 0); }
+    if (v === 'lista' && String(abierta).startsWith('yf-')) alDiaSC(); pintarTodo(); if (cambia) { $('centro').scrollTop = 0; if (chico.matches) scrollTo(0, 0); }
   }
   const chico = matchMedia('(max-width:760px)');
   function desdeHash() { let [v, id] = location.hash.slice(1).split('/'); try { id = decodeURIComponent(id || ''); } catch (e) { id = ''; } if (!['lista', 'buscar', 'inicio', 'sonando', 'carpetas', 'listas', 'artistas'].includes(v)) v = 'inicio'; if (v === 'listas' && !chico.matches) v = 'inicio'; ver(v, id, true); }
@@ -749,7 +782,7 @@
   function nuevaLista(r) { pedir({ titulo: 'Nueva lista', etiqueta: 'Nombre', boton: 'Crear' }, (n) => { const l = { id: 'm' + Date.now().toString(36), nombre: n.slice(0, 80), rolas: r ? [limpia(r)] : [] }; mem.mias.push(l); mem.ultima = l.id; guardar(); if (r) { pintarTodo(); nota('"' + r.t + '" en ' + l.nombre); } else ver('lista', l.id); }); }
   function opcionesLista() {
     const l = lista(abierta), m = mem.mias.find((x) => x.id === l.id), v = visibles(l);
-    return [l.sabia && ['Cambiar condiciones', () => editarSabia(l.sabia)], l.sabia && ['Borrar lista', () => { const y = mem.sabias.slice(); mem.sabias = mem.sabias.filter((x) => x.id !== l.id); guardar(); ver('lista', 'red-axes'); pintarTodo(); nota('Borré ' + l.nombre, () => { mem.sabias = y; guardar(); ver('lista', l.id); pintarTodo(); }); }], v.length && ['Reproducir al azar', () => { mem.azar = true; tocarLista(l.id); }], v.length && v.length <= 500 && ['Agregar todo a la cola', () => encolar(v)], v.length && ['Seleccionar varias', () => { modoSel = true; pintarTodo(); }],
+    return [l.grupo === 'YemeroFoni' && ['Actualizar desde SoundCloud', () => traerMiSC(true)], l.sabia && ['Cambiar condiciones', () => editarSabia(l.sabia)], l.sabia && ['Borrar lista', () => { const y = mem.sabias.slice(); mem.sabias = mem.sabias.filter((x) => x.id !== l.id); guardar(); ver('lista', 'red-axes'); pintarTodo(); nota('Borré ' + l.nombre, () => { mem.sabias = y; guardar(); ver('lista', l.id); pintarTodo(); }); }], v.length && ['Reproducir al azar', () => { mem.azar = true; tocarLista(l.id); }], v.length && v.length <= 500 && ['Agregar todo a la cola', () => encolar(v)], v.length && ['Seleccionar varias', () => { modoSel = true; pintarTodo(); }],
       m && '-', m && ['Cambiar nombre', () => pedir({ titulo: 'Cambiar nombre', etiqueta: 'Nombre', valor: m.nombre, boton: 'Guardar' }, (n) => { m.nombre = n.slice(0, 80); guardar(); pintarTodo(); })],
       m && ['Borrar lista', () => { const i = mem.mias.indexOf(m); mem.mias.splice(i, 1); guardar(); ver('lista', 'red-axes'); nota('Borraste ' + m.nombre, () => { mem.mias.splice(i, 0, m); guardar(); ver('lista', m.id); }); }],
       !v.length && !m && ['Nueva lista', () => nuevaLista()]];
@@ -951,6 +984,7 @@
   const tieneLink = (s) => /(https?:\/\/|\b(youtube\.com|youtu\.be|soundcloud\.com|spotify\.com)\/)/i.test(s);
   $('texto').onpaste = (e) => { const s = e.clipboardData ? e.clipboardData.getData('text') : ''; if (tieneLink(s) || /\S\s*\n\s*\S/.test(s)) { e.preventDefault(); agregar(s); } };
   function agregar(s) {
+    const col = s.trim().match(COLECCION); if (col && !NOPERFIL.test(col[1])) { traerColeccion(col); return; }
     const { rolas, avisos } = C.leerPegado(s); if (!rolas.length) { nota(avisos[0] || 'No encontré links ahí'); return; }
     const ya = claves(mem.agregadas), k = new Set(claveLista(rolas)); for (const r of rolas) if (!ya.has(C.clave(r))) { mem.agregadas.push(copia(r)); ya.add(C.clave(r)); }
     mem.fuera = mem.fuera.filter((x) => !k.has(C.clave(x))); guardar(); $('texto').value = q = '';
@@ -1008,5 +1042,6 @@
   let adios = false; addEventListener('pageshow', () => { adios = false; });
   const latir = (bien) => { if (adios && !bien) return; if (bien === 'adios') adios = true; const r = motor.rola; pon('crate-latido', { t: Date.now(), min: Math.round((Date.now() - desdeH) / 6e4), vista, estado: motor.estado, de: motor.fuente ? motor.fuente.tipo : '', tipo: r && r.archivo ? r.archivo.split('.').pop().toLowerCase() : '', fondo: document.hidden, leyendo: leyendoPC, cola: motor.cola.length, bib: carpetas.biblioteca.archivos.length, ...(bien ? { bien: 1 } : {}) }); };
   setInterval(() => latir(document.hidden && motor.estado !== 'suena'), 5000); addEventListener('pagehide', () => latir('adios')); document.addEventListener('visibilitychange', () => latir(document.hidden && motor.estado !== 'suena'));
-  window.__crate = { cierres, contar: (k) => conteo.mas(k), motor, carpetas, ver, sincro, mem: () => mem, conteo, dormirEn: (ms) => { dormir = { fin: Date.now() + ms }; } };
+  setTimeout(alDiaSC, 6000);
+  window.__crate = { cierres, traerMiSC, contar: (k) => conteo.mas(k), motor, carpetas, ver, sincro, mem: () => mem, conteo, dormirEn: (ms) => { dormir = { fin: Date.now() + ms }; } };
 })();
