@@ -1,17 +1,19 @@
 // YemeroFoni: lo lanzado (tu playlist de Spotify) contra lo que esta en tu SoundCloud. o = otros nombres con que lo subiste
 (function () {
   const C = typeof module !== 'undefined' && module.exports ? require('./core.js') : window.Crate;
+  // Las que no estan en tu SoundCloud suenan de su video oficial
+  const YT = {'Padell': 'GnIplL_Hyr4', 'Timbala': 'P_0ZHI4RGkE', 'TRACY 002 (YemeroFoni Remix)': 'Ksnsj6-zQQw', 'Algo Leve (YemeroFoni Remix)': '04NMiAdUZOg', 'House de Donald': 'DDRUoJzKnw0', 'Dani Rock': '9am11qTYCzY', 'Cold Brew': 'lfE10mxEheY', 'Antes de Ir a Bailar': 'I37qgXH4B0s'};
   const Y = 'YemeroFoni', LANZADAS = [
     [Y, 'Italo Code', 363, 119], [Y, 'I Stole It', 442, 120], [Y + ', Yiv Gaundumbaff', 'All Connected', 289, 124, ['all conected']], [Y + ', Garquez', 'Ronda Cha', 340, 122], [Y + ', JECS', "How It's Gotta Be", 366, 121, ['asi tiene que ser']], [Y + ', Apalax Dan', 'What Is This Music', 327, 124, ['what is this music', 'what is this']],
     [Y, 'Padell', 418, 120], [Y, 'Timbala', 420, 120], [Y, 'Los Reyes del After', 373, 124, ['reyes del after']], [Y, 'Angel Exterminador', 313, 120, ['el angel exterminador']], [Y, 'Steady Techno', 352, 126], ['Caligula 808, ' + Y, 'TRACY 002 (YemeroFoni Remix)', 331, 128, ['tracy 002']],
     [Y, 'Katz Motel', 321, 126, ['cats motel']], [Y, 'Drop the Bass', 364, 127], [Y, 'DARK', 423, 123], [Y, 'NEW WAVE', 369, 120], [Y, 'RYTHM', 371, 122, ['dance da rythm']], ['JECS, ' + Y, 'Algo Leve (YemeroFoni Remix)', 416, 125, ['algo leve']],
     [Y, 'Papa Seth', 398, 126], [Y, 'Never Look Back', 395, 122], [Y, 'Girlz Girlz Girlz', 284, 130], [Y, 'Gel Friends', 359, 129], [Y, 'House de Donald', 342, 120], [Y, 'Dani Rock', 342, 124], [Y, 'Cold Brew', 339, 128], ['Carlita Yemerofoni', 'Antes de Ir a Bailar', 385, 130]
-  ].map(([a, t, d, b, o]) => ({ a, t, d, b, o: o || [] }));
+  ].map(([a, t, d, b, o]) => ({ a, t, d, b, ...(YT[t] ? { yt: YT[t] } : {}), o: o || [] }));
   // El nombre de la rola sin remates: "UZUMAKI(Original Mix)-YemeroFoni" y "UZUMAKI LASTEST" son la misma
   const nucleo = (t) => { const x = C.norm(String(t).replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/\.(mp3|wav|aiff?)\b/ig, ' ')).replace(/\b(yemero ?foni ?(re)?mix|yemero ?foni ?edit|yemero ?foni|original mix|remastered|master|remix|lastest|latest|free download|maqueta|pre)\b/g, ' ').replace(/\b(ft|feat)\b.*$/, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/ f$/, '').replace(/\s+/g, ' ').trim(); return (x.length > 3 ? x.replace(/ mix$/, '') : x) || C.norm(t).trim(); };
   const SET = 900;
   function separa(sc) {
-    const usadas = new Set(), lanzadas = LANZADAS.map(({ o, ...r }) => { const n = new Set([nucleo(r.t), ...o]), v = sc.filter((x) => x.d < SET && n.has(nucleo(x.t))); v.forEach((x) => usadas.add(x.sc)); const m = v.filter((x) => Math.abs(x.d - r.d) <= 12).sort((a, b) => Math.abs(a.d - r.d) - Math.abs(b.d - r.d))[0]; return m ? { ...r, d: m.d, sc: m.sc, ...(m.art ? { art: m.art } : {}) } : r; });
+    const usadas = new Set(), lanzadas = LANZADAS.map(({ o, ...r }) => { const n = new Set([nucleo(r.t), ...o]), v = sc.filter((x) => x.d < SET && n.has(nucleo(x.t))); v.forEach((x) => usadas.add(x.sc)); const m = v.filter((x) => Math.abs(x.d - r.d) <= 12).sort((a, b) => Math.abs(a.d - r.d) - Math.abs(b.d - r.d))[0]; return m && !r.yt ? { ...r, d: m.d, sc: m.sc, ...(m.art ? { art: m.art } : {}) } : r; });
     const ineditas = [], sets = []; let repetidas = 0;
     for (const x of sc) { if (x.d >= SET) sets.push(x); else if (!usadas.has(x.sc)) { const n = nucleo(x.t); if (ineditas.some((y) => nucleo(y.t) === n && Math.abs(y.d - x.d) <= 3)) repetidas++; else ineditas.push(x); } }
     return { lanzadas, ineditas, sets, repetidas };
