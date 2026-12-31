@@ -300,20 +300,27 @@
     };
   })();
 
+  // Una sola carga aunque la pidan dos a la vez
+  let cargaSC = null; const apiSC = () => cargaSC || (cargaSC = guion('https://w.soundcloud.com/player/api.js').catch((e) => { cargaSC = null; throw e; }));
   const soundcloud = (() => {
-    let w = null, ev = null, t = { s: 0, d: 0 };
+    let w = null, ev = null, t = { s: 0, d: 0 }, r1 = 0, r2 = 0; const quietos = () => { clearTimeout(r1); clearTimeout(r2); };
+    // show_teaser=false: sin eso, en celular SoundCloud tapa el reproductor con "Play on SoundCloud"
+    function abre(u, intento) {
+      quietos(); const f = crear('iframe', { title: 'Reproductor de SoundCloud', allow: 'autoplay', src: 'https://w.soundcloud.com/player/?auto_play=true&show_teaser=false&hide_related=true&show_comments=false&color=%23ecca16&url=' + encodeURIComponent(u) });
+      $('cajasc').replaceChildren(f); w = window.SC.Widget(f); const E = window.SC.Widget.Events, mio = w, si = () => ev && w === mio; let sono = false;
+      // A veces su servidor no contesta (error 408) y no avisa: se vuelve a abrir una vez y luego se pasa a otra fuente
+      r1 = setTimeout(() => { if (!si()) return; if (intento < 2) abre(u, intento + 1); else ev.falla(); }, 12000);
+      const suena = () => { if (!si()) return; sono = true; clearTimeout(r2); ev.suena(); };
+      w.bind(E.READY, () => { if (!si()) return; clearTimeout(r1); mio.setVolume(vol); mio.play(); mio.getDuration((d) => { if (si() && d) { t.d = d / 1000; ev.datos({ d: Math.round(d / 1000) }); } }); mio.getCurrentSound((x) => { if (si() && x && motor.rola && motor.rola.sinNombre) ev.datos({ a: (x.user && x.user.username) || '', t: x.title || motor.rola.t, sinNombre: false }); });
+        // El celular puede no dejar que arranque solo: se dice que hacer en vez de esperar
+        r2 = setTimeout(() => { if (!si() || sono || motor.estado !== 'cargando') return; ev.pausa(); nota('Tu celular pide un toque más para SoundCloud. Pulsa play'); }, 5000); });
+      w.bind(E.PLAY, suena); w.bind(E.PAUSE, () => { if (si() && !(t.d && t.s > t.d - 1)) ev.pausa(); });
+      w.bind(E.FINISH, () => si() && ev.fin()); w.bind(E.ERROR, () => { if (si()) { quietos(); ev.falla(); } });
+      w.bind(E.PLAY_PROGRESS, (p) => { if (si()) t.s = p.currentPosition / 1000; });
+    }
     return {
-      async sonar(u, e, vivo) {
-        mostrar('sc'); if (!(window.SC && window.SC.Widget)) await guion('https://w.soundcloud.com/player/api.js'); if (!vivo()) return;
-        ev = e; t = { s: 0, d: 0 };
-        const f = crear('iframe', { title: 'Reproductor de SoundCloud', allow: 'autoplay', src: 'https://w.soundcloud.com/player/?auto_play=true&show_comments=false&color=%23ecca16&url=' + encodeURIComponent(u) });
-        $('cajasc').replaceChildren(f); w = window.SC.Widget(f); const E = window.SC.Widget.Events, mio = w, si = () => ev && w === mio;
-        w.bind(E.READY, () => { if (!si()) return; mio.setVolume(vol); mio.play(); mio.getDuration((d) => { if (si()) { t.d = d / 1000; ev.datos({ d: Math.round(d / 1000) }); } }); mio.getCurrentSound((x) => { if (si() && x && motor.rola && motor.rola.sinNombre) ev.datos({ a: (x.user && x.user.username) || '', t: x.title || motor.rola.t, sinNombre: false }); }); });
-        w.bind(E.PLAY, () => si() && ev.suena()); w.bind(E.PAUSE, () => { if (si() && !(t.d && t.s > t.d - 1)) ev.pausa(); });
-        w.bind(E.FINISH, () => si() && ev.fin()); w.bind(E.ERROR, () => si() && ev.falla());
-        w.bind(E.PLAY_PROGRESS, (p) => { if (si()) t.s = p.currentPosition / 1000; });
-      },
-      parar() { ev = null; w = null; $('cajasc').replaceChildren(); },
+      async sonar(u, e, vivo) { mostrar('sc'); if (!(window.SC && window.SC.Widget)) await apiSC(); if (!vivo()) return; ev = e; t = { s: 0, d: 0 }; abre(u, 1); },
+      parar() { quietos(); ev = null; w = null; $('cajasc').replaceChildren(); },
       pausar: () => w && w.pause(), seguir: () => w && w.play(), tiempo: () => t, buscar: (s) => w && w.seekTo(s * 1000), volumen: (v) => w && w.setVolume(v)
     };
   })();
@@ -332,7 +339,7 @@
     yfV = [{ id: 'yf-released', nombre: 'Released', grupo: g, rolas: p.lanzadas }, { id: 'yf-unreleased', nombre: 'Unreleased', grupo: g, rolas: p.ineditas }];
     if (p.sets.length) yfV.push({ id: 'yf-sets', nombre: 'Tus sets y mezclas', grupo: g, rolas: p.sets }); if (miSC.l.length) yfV.push({ id: 'yf-todo', nombre: 'Todo tu SoundCloud', grupo: g, rolas: miSC.l }); return yfV;
   }
-  async function leerSC(url, avisa) { if (!(window.SC && window.SC.Widget)) await guion('https://w.soundcloud.com/player/api.js'); return K.leer(url, avisa); }
+  async function leerSC(url, avisa) { if (!(window.SC && window.SC.Widget)) await apiSC(); return K.leer(url, avisa); }
   async function traerMiSC(aMano) {
     if (leyendoSC) { if (aMano) nota('Ya lo estoy leyendo'); return; } leyendoSC = true; let l = null; if (aMano) nota('Leyendo tu SoundCloud. Puedes seguir usando Crate');
     try { l = await leerSC(PERFIL); } catch (e) { /* sin red: se queda lo que habia */ } leyendoSC = false;
@@ -343,7 +350,7 @@
   }
   const SOLOYF = () => vista === 'lista' && String(abierta).startsWith('yf-');
   // En la compu se pone al dia solo; en el celular, al abrir una de estas listas, para no cargarlo al entrar
-  function alDiaSC() { if (navigator.onLine === false || leyendoSC || Date.now() - miSC.en < 3 * 864e5) return; if (SOLOYF() || !chico.matches) traerMiSC(); }
+  function alDiaSC() { if (SOLOYF() && !(window.SC && window.SC.Widget) && navigator.onLine !== false) apiSC().catch(() => {}); if (navigator.onLine === false || leyendoSC || Date.now() - miSC.en < 3 * 864e5) return; if (SOLOYF() || !chico.matches) traerMiSC(); }
   // Un perfil o una playlist de SoundCloud se vuelve una lista tuya
   const COLECCION = /^https?:\/\/(?:www\.|m\.)?soundcloud\.com\/([\w-]+)(\/sets\/[\w-]+)?\/?(?:\?\S*)?$/i, NOPERFIL = /^(discover|search|stream|you|upload|charts|pages|feed|settings|messages|notifications)$/i;
   async function traerColeccion(m) {
