@@ -265,13 +265,15 @@
         try { await au.play(); } catch (x) { if (vivo()) { if (x.name === 'NotAllowedError') e.pausa(); else if (x.name !== 'AbortError') e.falla(); } }
       },
       parar() { ev = null; au.pause(); au.removeAttribute('src'); au.load(); if (url) { URL.revokeObjectURL(url); url = ''; } },
+      // Ya tiene toda la rola o al menos 45 segundos por delante
+      holgado() { const b = au.buffered, t = au.currentTime; for (let i = 0; i < b.length; i++) if (b.start(i) <= t + 1 && b.end(i) >= Math.min(t + 45, (au.duration || 1e9) - 2)) return true; return false; },
       pausar: () => au.pause(), seguir: () => au.play().catch(() => {}),
       tiempo: () => ({ s: au.currentTime || 0, d: isFinite(au.duration) ? au.duration : 0 }), buscar: (s) => { au.currentTime = s; }, volumen: (v) => { au.volume = v / 100; }
     };
   })();
 
   const youtube = (() => {
-    let pl = null, listo = null, ev = null, pedido = '', sono = false;
+    let pl = null, listo = null, ev = null, pedido = '', sono = false, tApaga = 0;
     const esEste = () => { const d = pl && pl.getVideoData ? pl.getVideoData() : null; return !d || !d.video_id || d.video_id === pedido; };
     const preparar = () => listo || (listo = (async () => {
       if (!(window.YT && window.YT.Player)) { const w = new Promise((ok) => { window.onYouTubeIframeAPIReady = ok; }); await guion('https://www.youtube.com/iframe_api'); await Promise.race([w, new Promise((_, no) => setTimeout(() => no(new Error('tarda')), 15000))]); }
@@ -294,8 +296,10 @@
       });
     })().catch((e) => { listo = null; if (pl && pl.destroy) { try { pl.destroy(); } catch (x) {} } pl = null; if (!$('yt')) $('cajayt').append(crear('div', { id: 'yt' })); throw e; }));
     return {
-      async sonar(id, e, vivo) { mostrar('yt'); await preparar(); if (!vivo()) return; ev = e; pedido = id; sono = false; pl.setVolume(vol); pl.loadVideoById(id); },
-      parar() { ev = null; if (pl && pl.stopVideo) pl.stopVideo(); },
+      preparar: () => preparar().catch(() => {}),
+      async sonar(id, e, vivo) { mostrar('yt'); clearTimeout(tApaga); await preparar(); if (!vivo()) return; clearTimeout(tApaga); ev = e; pedido = id; sono = false; pl.setVolume(vol); pl.loadVideoById(id); },
+      // Se calla en el momento; solo se apaga si no sigue otra de YouTube, porque volver a prenderlo tarda
+      parar() { ev = null; clearTimeout(tApaga); if (pl && pl.pauseVideo) pl.pauseVideo(); tApaga = setTimeout(() => { if (!ev && pl && pl.stopVideo) pl.stopVideo(); }, 1500); },
       pausar: () => pl && pl.pauseVideo && pl.pauseVideo(), seguir: () => pl && pl.playVideo && pl.playVideo(),
       tiempo: () => pl && pl.getCurrentTime ? { s: pl.getCurrentTime() || 0, d: pl.getDuration() || 0 } : { s: 0, d: 0 },
       buscar: (s) => pl && pl.seekTo && pl.seekTo(s, true), volumen: (v) => pl && pl.setVolume && pl.setVolume(v)
@@ -381,7 +385,16 @@
   // Si el sistema borro algo para liberar espacio, deja de aparecer como descargado
   async function revisarBajadas() { if (!B.puede() || !bajadas.size) return; try { const hay = await B.rutas(); let n = 0; for (const k of [...bajadas.keys()]) if (!hay.has(k)) { bajadas.delete(k); n++; } if (n) { guardaBajadas(); pintarTodo(); } } catch (e) {} }
   // La que sigue se abre antes de tiempo, para que pase sola con la pantalla bloqueada
-  let listaYa = null; async function abreSiguiente(f) { if (!f || f.tipo !== 'archivo' || !bajadas.has(f.ref.ruta) || (listaYa && listaYa.ruta === f.ref.ruta)) return; const b = await blobDe(f.ref.ruta); if (!b) return; if (listaYa) URL.revokeObjectURL(listaYa.url); listaYa = { ruta: f.ref.ruta, url: URL.createObjectURL(b) }; }
+  let listaYa = null, trae = null; const guardaLista = (ruta, b) => { if (listaYa) URL.revokeObjectURL(listaYa.url); listaYa = { ruta, url: URL.createObjectURL(b) }; };
+  async function abreSiguiente(f) {
+    const ruta = f && f.tipo === 'archivo' ? f.ref.ruta : ''; if (trae && trae.ruta !== ruta) { trae.corta.abort(); trae = null; } if (!ruta || trae || (listaYa && listaYa.ruta === ruta)) return;
+    if (bajadas.has(ruta)) { const b = await blobDe(ruta); if (b) guardaLista(ruta, b); return; }
+    const c = carpetas[f.ref.carpeta], id = idsPC.get(ruta); if (!srv || !c || !c.remoto || !id || (navigator.connection && navigator.connection.saveData)) return;
+    // Primero que a la que suena no le falte nada
+    if (motor.fuente && motor.fuente.tipo === 'archivo' && !archivo.holgado()) { tAdelanta = setTimeout(adelantar, 6000); return; }
+    const yo = trae = { ruta, corta: new AbortController() };
+    try { const a = await fetch(srv.paraBajar(id, ruta, puedeAiff)[0][1], { signal: yo.corta.signal, credentials: 'omit' }); if (!a.ok || /json|xml|html|text/i.test(a.headers.get('content-type') || '') || +a.headers.get('content-length') > 8e7) { yo.corta.abort(); return; } const b = await a.blob(); if (trae === yo && b.size > 1e5) guardaLista(ruta, b); } catch (e) { /* se abrira como siempre */ } finally { if (trae === yo) trae = null; }
+  }
   async function blobDe(ruta) { const b = await B.leer(ruta); return b && /\.aiff?$/i.test(ruta) && !/mpeg|mp3/i.test(b.type) && !puedeAiff ? new Blob([C.aiffAWav(await b.arrayBuffer())], { type: 'audio/wav' }) : b; }
 
   // ---------- YemeroFoni: lo lanzado en Spotify y lo que solo esta en SoundCloud ----------
@@ -516,13 +529,19 @@
   const hallados = new Map(Object.entries(lee('crate-hallados') || {}));
   const todasFuentes = (r) => { const f = C.fuentes(r, indice); if (f.length) return f; const h = hallados.get(C.clave(r)); return h ? [{ tipo: 'youtube', ref: h }] : h == null && yt.clave && r.t && r.a ? [{ tipo: 'busca', ref: r }] : []; };
   const fuentesDe = (r) => todasFuentes(r).filter((f) => f.tipo !== 'archivo' || bajadas.has(f.ref.ruta) || (carpetas[f.ref.carpeta] && (carpetas[f.ref.carpeta].remoto || (!noAbre(carpetas[f.ref.carpeta]) && carpetas[f.ref.carpeta].dir))));
+  const arranques = (() => { const l = lee('crate-arranques'); return Array.isArray(l) ? l.filter((x) => x && x.ms >= 0) : []; })(); let toque = null;
+  function cronometra(q) {
+    if (q === 'rola') toque = { en: performance.now(), k: C.clave(motor.rola), primera: true };
+    else if (toque && motor.estado === 'suena' && motor.rola) { const f = motor.fuente && motor.fuente.tipo; arranques.unshift({ de: f === 'archivo' ? (bajadas.has(motor.fuente.ref.ruta) ? 'bajada' : 'pc') : f, ms: Math.round(performance.now() - toque.en), en: Date.now(), ...(toque.anuncio ? { an: 1 } : {}) }); arranques.length = Math.min(arranques.length, 80); toque = null; pon('crate-arranques', arranques); }
+    else if (toque && motor.anuncio) toque.anuncio = true; else if (motor.estado === 'pausa') toque = null;
+  }
   const motor = new C.Motor({ salidas: { archivo, youtube, soundcloud, busca: { ...youtube, async sonar(r, e, vivo) { const id = await buscaUna(r); if (!vivo()) return; if (!id) { e.falla(); return; } await youtube.sonar(id, e, vivo); } } }, fuentesDe, enLinea: () => navigator.onLine !== false, permiso: (r) => !!cerrada(r), aviso });
   let ultimo = 0; // segundo por el que va la rola
   function aviso(q) {
     if (q === 'fin' && mem.radio !== false && motor.cola.length && !motor.repite) { const l = parecidas(motor.cola); if (l.length) { const n = motor.cola.length; motor.cola = [...motor.cola, ...l]; motor.nombre = 'Parecidas a ' + (motor.nombre || 'tu cola').replace(/^Parecidas a /, ''); motor.ir(n); return; } }
     if (q === 'fuente' && motor.fuente.tipo === 'archivo') mostrar('archivo');
     if (q === 'rola') { ultimo = 0; mem.rola = C.clave(motor.rola); guardar(); if (retoma && retoma.k !== mem.rola) retoma = null; guardarCola(); guardarMinuto(retoma ? retoma.s : 0); }
-    if (q === 'estado' && motor.estado === 'suena') { adelantar(); if (motor.rola.nueva) oida(motor.rola); tejer(); }
+    cronometra(q); if (q === 'estado' && motor.estado === 'suena') { adelantar(); if (motor.rola.nueva) oida(motor.rola); tejer(); }
     if (q === 'estado' && motor.estado === 'suena' && canal) canal.postMessage('suena');
     if (q === 'estado' && motor.estado === 'suena' && retoma) { const s = retoma.s; retoma = null; motor.buscar(s); }
     if (q === 'salto') { const { primera, n } = motor.saltadas; nota(n === 1 ? 'No encontré de dónde sonar "' + primera.t + '". Sigo con la siguiente' : n + ' rolas no tienen de dónde sonar. Sigo con la que sí'); }
@@ -724,13 +743,15 @@
     if (vista !== 'carpetas') return;
     const copia1 = crear('div', { className: 'carpeta' }, crear('div', {}, crear('b', { textContent: 'Copia de tus listas' }), crear('span', { textContent: srv ? 'Tu PC ya las mantiene iguales. Esto es un respaldo aparte' : 'Para pasarlas a otro aparato o tener un respaldo' })), crear('div', { className: 'fila-botones' }, crear('button', { type: 'button', textContent: 'Guardar', onclick: guardarCopia }), crear('button', { type: 'button', textContent: 'Traer', onclick: () => $('copia').click() })));
     const pc = crear('div', { className: 'carpeta' }, crear('div', {}, crear('b', { textContent: 'Tu PC' }), crear('span', { textContent: !srv ? 'Escucha la música de tu compu desde cualquier lado, también en tu celular' : estadoPC === 'lista' ? 'Conectada' + (sincroOk ? '. Tus listas están al día' : '') : fallaPC(estadoPC) })), crear('div', { className: 'fila-botones' }, crear('button', { type: 'button', textContent: !srv ? 'Conectar' : estadoPC === 'lista' ? 'Sincronizar' : 'Reintentar', onclick: async () => { if (!srv || estadoPC === 'clave') return conectarPC(); await sincro(); nota(estadoPC === 'lista' ? 'Tus listas están al día' : fallaPC(estadoPC)); } }), srv ? crear('button', { type: 'button', textContent: 'Desconectar', onclick: dejarPC }) : null));
+    const NOM = { bajada: 'Descargadas', pc: 'Tu PC', youtube: 'YouTube', busca: 'YouTube, buscándola primero', soundcloud: 'SoundCloud' }, medio = (l) => { const o = l.map((x) => x.ms).sort((x, y) => x - y); return (o[Math.floor(o.length / 2)] / 1000).toFixed(1); };
+    const cajaV = arranques.length ? crear('div', { className: 'carpeta' }, crear('div', {}, crear('b', { textContent: 'Cuánto tardan en sonar' }), ...Object.keys(NOM).map((k) => { const l = arranques.filter((x) => x.de === k), an = l.filter((x) => x.an).length; return l.length ? crear('span', { className: 'cierre', textContent: NOM[k] + ': ' + medio(l) + ' s, en ' + rolasN(l.length) + (an ? '. Con anuncio en ' + an : '') }) : null; }).filter(Boolean))) : null;
     const cz = lee('crate-cierres'), cajaC = Array.isArray(cz) && cz.length ? crear('div', { className: 'carpeta' }, crear('div', {}, crear('b', { textContent: 'Cierres inesperados' }), ...cz.slice(0, 4).map((x) => crear('span', { className: 'cierre', textContent: new Date(x.t).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + ' · ' + [x.estado === 'suena' ? 'sonaba' : 'en pausa', x.de, x.tipo, x.fondo ? 'pantalla bloqueada o en otra app' : x.vista, x.leyendo ? 'leyendo tu PC' : '', x.min + ' min abierta'].filter(Boolean).join(', ') })))) : null;
     $('carpetas').replaceChildren(...[pc, ...Object.values(carpetas).filter((c) => c.remoto || window.showDirectoryPicker).map((c) => {
       const n = c.archivos.length.toLocaleString('es-MX'), txt = { nada: c.ayuda, leyendo: c.de ? 'Leyendo los datos de cada rola: ' + c.van.toLocaleString('es-MX') + ' de ' + c.de.toLocaleString('es-MX') + '. Puedes seguir usando Crate' : 'Buscando archivos, van ' + (c.van || 0).toLocaleString('es-MX'), lista: (c.archivos.length === 1 ? '1 rola lista' : n + ' rolas listas') + ' para sonar' + (c.id === 'biblioteca' ? resumen(c) : ''), pide: rolasN(c.archivos.length) + '. El navegador pide tu permiso para abrirlas', perdida: 'No encuentro esta carpeta. Conecta el disco o elígela otra vez', error: 'No se pudo leer la carpeta' }[c.estado];
       const b = crear('button', { type: 'button', disabled: c.estado === 'leyendo', className: noAbre(c) ? 'pide' : '', textContent: { nada: 'Elegir carpeta', leyendo: 'Leyendo', lista: 'Actualizar', pide: 'Dar permiso', perdida: 'Reintentar', error: 'Elegir carpeta' }[c.estado], onclick: () => c.estado === 'lista' ? leerCarpeta(c) : noAbre(c) ? permiso(c) : conectar(c) });
       const otra = !c.remoto && (c.estado === 'lista' || c.estado === 'perdida') ? crear('button', { type: 'button', textContent: 'Agregar carpeta', onclick: () => conectar(c) }) : null, ds = c.dirs || [], quita = otra && ds.length ? crear('button', { type: 'button', textContent: 'Quitar', onclick: () => { const l = ds.length > 1 ? ds.slice(1) : ds, m = quita.getBoundingClientRect(); abrirMenu(l.map((x) => ['Quitar ' + x.h.name, () => quitarCarpeta(c, x)]), m.right, m.bottom, quita); } }) : null;
       return crear('div', { className: 'carpeta' }, crear('div', {}, crear('b', { textContent: c.nombre }), crear('span', { textContent: txt })), crear('div', { className: 'fila-botones' }, b, otra, quita));
-    }), copia1, cajaC].filter(Boolean));
+    }), copia1, cajaV, cajaC].filter(Boolean));
   }
   // ---------- Inicio: accesos a todo y repisas ----------
   const ultimas = (() => { const l = lee('crate-ultimas'); return Array.isArray(l) ? l.filter((x) => typeof x === 'string') : []; })();
@@ -1147,8 +1168,11 @@
   let adios = false; addEventListener('pageshow', () => { adios = false; });
   const latir = (bien) => { if (adios && !bien) return; if (bien === 'adios') adios = true; const r = motor.rola; pon('crate-latido', { t: Date.now(), min: Math.round((Date.now() - desdeH) / 6e4), vista, estado: motor.estado, de: motor.fuente ? motor.fuente.tipo : '', tipo: r && r.archivo ? r.archivo.split('.').pop().toLowerCase() : '', fondo: document.hidden, leyendo: leyendoPC, cola: motor.cola.length, bib: carpetas.biblioteca.archivos.length, ...(bien ? { bien: 1 } : {}) }); };
   setInterval(() => latir(document.hidden && motor.estado !== 'suena'), 5000); addEventListener('pagehide', () => latir('adios')); document.addEventListener('visibilitychange', () => latir(document.hidden && motor.estado !== 'suena'));
+  const usaYT = (r) => { const f = todasFuentes(r)[0]; return !!f && (f.tipo === 'youtube' || f.tipo === 'busca'); };
+  setTimeout(() => { if (navigator.onLine === false) return; const l = [...motor.cola.slice(Math.max(0, motor.i), motor.i + 6), ...(vista === 'lista' ? visibles(lista(abierta)).slice(0, 12) : [])]; if (l.some(usaYT)) youtube.preparar(); }, 900);
+  addEventListener('pointerdown', (e) => { const li = e.target.closest && e.target.closest('.rolas > li'); if (navigator.onLine !== false && li && li._r && usaYT(li._r)) youtube.preparar(); }, { passive: true });
   setTimeout(alDiaSC, 6000); setTimeout(() => { revisarBajadas(); bajarSigue(); }, 3000);
   addEventListener('online', () => { if (porBajar.size) bajarSigue(); }); document.addEventListener('visibilitychange', () => { if (!document.hidden && porBajar.size) bajarSigue(); });
   if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
-  window.__crate = { cierres, bajadas, porBajar, descargar, traerMiSC, contar: (k) => conteo.mas(k), motor, carpetas, ver, sincro, mem: () => mem, conteo, dormirEn: (ms) => { dormir = { fin: Date.now() + ms }; } };
+  window.__crate = { arranques, lista: () => listaYa, cierres, bajadas, porBajar, descargar, traerMiSC, contar: (k) => conteo.mas(k), motor, carpetas, ver, sincro, mem: () => mem, conteo, dormirEn: (ms) => { dormir = { fin: Date.now() + ms }; } };
 })();
