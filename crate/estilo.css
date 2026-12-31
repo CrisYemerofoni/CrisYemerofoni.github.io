@@ -280,3 +280,19 @@ dialog .fila-botones{justify-content:flex-end;margin-top:18px}
 .bajando{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;color:var(--suave)}
 @media(max-width:760px){.accesos>:last-child:nth-child(odd){grid-column:1/-1}}
 .bajando[hidden]{display:none}
+/* v23: barra de cinco, Me gusta con filtros y gestos */
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0 12px}.chips[hidden]{display:none}.chips button{flex:none;min-height:44px;padding:0 18px;border-radius:22px;background:var(--capa);font-size:16px;font-weight:600}.chips button[aria-pressed=true]{background:var(--luna);color:var(--fondo)}
+#opson{position:absolute;right:0;top:0;color:var(--tinta)}#opson svg{width:22px;height:22px}
+#bajason{display:inline-flex;align-items:center;gap:9px}#bajason[hidden]{display:none}#bajason svg{width:18px;height:18px;fill:none}#bajason[aria-pressed=true]{color:var(--luna)}
+#v-sonando .dormir{display:none}
+@media(max-width:760px){.abajo{grid-template-columns:repeat(5,1fr)}.abajo button{font-size:14px;padding:0 1px;white-space:nowrap}}
+@media(max-width:760px) and (hover:none){.rolas>li>.encola{display:none}}
+@media(hover:none){.rolas>li,.pista,.luna{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.rolas>li{touch-action:pan-y;position:relative;transition:transform .18s ease-out}.pista,#v-sonando .luna,#v-sonando h1,#v-sonando>p{touch-action:none}
+.rolas>li.desliza{transition:none;background:var(--capa)}
+.rolas>li.desliza::before{position:absolute;top:0;bottom:0;display:flex;align-items:center;font-weight:700;font-size:15px;color:var(--gris);white-space:nowrap}
+.rolas>li[data-va=cola]::before{content:"A la cola";right:calc(100% + 14px)}.rolas>li[data-va=gusta]::before{content:"Me gusta";left:calc(100% + 14px)}.rolas>li[data-va=quitar]::before{content:"Quitar";left:calc(100% + 14px)}
+.rolas>li.desliza[data-listo=true]::before{color:var(--luna)}.rolas,#centro{overflow-x:clip}}
+@media(prefers-reduced-motion:reduce){.rolas>li{transition:none!important}}
+@media(max-width:760px){.abajo [data-ir=gusta] svg{fill:none;stroke:currentColor;stroke-width:1.800}.abajo [data-ir=gusta][aria-current] svg{fill:currentColor}}
+@media(max-width:400px){#v-sonando .fila-botones{gap:6px;justify-content:center}#v-sonando .fila-botones .linea,#v-sonando .fila-botones .si{padding:0 13px}}
+@media(max-width:350px){#v-sonando .fila-botones{gap:2px}#v-sonando .fila-botones .icono{width:40px}#v-sonando .fila-botones .linea,#v-sonando .fila-botones .si{padding:0 10px}}

@@ -368,8 +368,13 @@
     guardaBajadas(); if (!pintarBaja()) pintarTodo(); finBaja();
   }
   function finBaja() { if (porBajar.size) { bajarSigue(); return; } if (listasBaja || fallaBaja) nota(listasBaja ? (listasBaja === 1 ? '1 rola lista' : rolasN(listasBaja) + ' listas') + ' para escuchar sin internet' + (fallaBaja ? '. ' + rolasN(fallaBaja) + (fallaBaja === 1 ? ' no bajó' : ' no bajaron') : '') : 'No se pudo descargar. Revisa que tu PC tenga ' + (fallaBaja === 1 ? 'esa rola' : 'esas rolas')); listasBaja = tandaBaja = fallaBaja = 0; pintarTodo(); }
+  // En la pantalla de reproduccion: lo de tu PC se descarga; lo que viene de internet se descarta
+  function pintarBajaSon() {
+    const r = motor.rola, f = r && enPC(r), b = $('bajason'), ya = f && bajadas.has(f.ruta), va = f && porBajar.has(f.ruta); b.hidden = !f || (!srv && !ya); document.querySelector('#v-sonando .no').hidden = !b.hidden; if (b.hidden) return;
+    b.replaceChildren(svg('descarga'), ya ? 'Descargada' : va ? (pausaBaja || 'Descargando') : 'Descargar'); b.setAttribute('aria-pressed', String(!!ya)); b.onclick = () => ya ? quitarBajada(r) : va ? cancelarBaja(f.ruta) : descargar([r]);
+  }
   // Mientras baja solo se actualiza el avance, sin repintar todo
-  function pintarBaja() { if (vista === 'lista' && abierta === 'bajadas') { pintarTodo(); return true; } if (vista === 'carpetas') pintarCarpetas(); return false; }
+  function pintarBaja() { pintarBajaSon(); if (vista === 'lista' && abierta === 'bajadas') { pintarTodo(); return true; } if (vista === 'carpetas') pintarCarpetas(); return false; }
   function cancelarBaja(k) { if (k) porBajar.delete(k); else porBajar.clear(); if (cortaBaja && (!k || bajando === k)) cortaBaja.abort(); if (!porBajar.size) { clearTimeout(tBaja); pausaBaja = ''; } guardaBajadas(); pintarTodo(); }
   async function quitarBajada(r) { const f = enPC(r); if (!f) return; const x = bajadas.get(f.ruta); bajadas.delete(f.ruta); guardaBajadas(); pintarTodo(); await B.borrar(f.ruta); nota('Quité la descarga de ' + r.t, srv && x ? () => descargar([x], true) : null, 'Volver a bajar'); }
   function borrarBajadas() { const n = bajadas.size, t = pesoBajadas(); nota('¿Borrar ' + (n === 1 ? 'la descarga' : 'las ' + n + ' descargas') + '? Liberas ' + mb(t) + '. Tu música sigue en tu PC', async () => { cancelarBaja(); bajadas.clear(); guardaBajadas(); pintarTodo(); await B.borrarTodo(); nota('Borré las descargas'); }, 'Borrar'); }
@@ -419,15 +424,15 @@
     for (const f of carpetas.promos.archivos) if (!usados.has(f.ruta)) { const n = f.nombre.replace(/\.[a-z0-9]+$/i, '').replace(/\s+master$/i, ''), p = n.split(/\s+[-–—]\s+/); sal.push({ a: p.length > 1 ? p[0] : 'Promo', t: p.length > 1 ? p.slice(1).join(' - ') : n, d: 0, archivo: f.ruta, carpeta: 'promos' }); }
     return sal;
   }
+  let gf = 'todo'; const GUSTOS = { todo: ['Todo', () => true], nuevas: ['Nuevas', (r) => r.carpeta !== 'biblioteca'], mias: ['De tu biblioteca', (r) => r.carpeta === 'biblioteca'], bajadas: ['Descargadas', (r) => yaBajada(r)] };
   function listas() {
     const l = []; if (carpetas.biblioteca.archivos.length) l.push({ id: 'biblioteca', nombre: 'Tu biblioteca', grupo: 'Tuyas', rolas: biblioteca() });
     l.push(...mem.mias.filter((x) => !x.sp).map((x) => ({ ...x, grupo: 'Tuyas' })), { id: 'agregadas', nombre: 'Agregadas', grupo: 'Tuyas', rolas: mem.agregadas });
     if (srv || bajadas.size) l.push({ id: 'bajadas', nombre: 'Descargado', grupo: 'Tuyas', rolas: [...bajadas.values()].sort((x, y) => (y.en || 0) - (x.en || 0)) });
     if (recientes.length) l.push({ id: 'recientes', nombre: 'Escuchadas hace poco', grupo: 'Tuyas', rolas: recientes });
     const yf = listasYF(), sp = mem.mias.filter((x) => x.sp).map((x) => ({ ...x, grupo: 'De Spotify' })); l.push(...yf, ...inteligentes([...l.filter((x) => !['recientes', 'bajadas'].includes(x.id) && !SOLOSC.includes(x.id)), ...yf.slice(0, 2), ...sp]), ...sp);
-    // Me gusta junta la musica nueva; lo que marcas de tu propia biblioteca va aparte
-    const tuya = (r) => r.carpeta === 'biblioteca', favoritas = mem.quedo.filter(tuya); if (favoritas.length) l.splice(l[0].id === 'biblioteca' ? 1 : 0, 0, { id: 'favoritas', nombre: 'Favoritas', grupo: 'Tuyas', rolas: favoritas });
-    l.push({ id: 'quedo', nombre: 'Me gusta', grupo: 'Música nueva', rolas: mem.quedo.filter((r) => !tuya(r)) });
+    // Me gusta es una sola lista; arriba se puede ver solo lo nuevo, lo de tu biblioteca o lo descargado
+    l.splice(l[0].id === 'biblioteca' ? 1 : 0, 0, { id: 'quedo', nombre: 'Me gusta', grupo: 'Tuyas', rolas: gf !== 'todo' && vista === 'lista' && abierta === 'quedo' ? mem.quedo.filter(GUSTOS[gf][1]) : mem.quedo });
     for (const x of window.CRATE_LISTAS) l.push({ ...x, grupo: x.id === 'promos' ? 'Llegaron a tu correo' : 'Música nueva', rolas: x.id === 'promos' ? promosDeCarpeta(x.rolas) : x.rolas });
     if (descubiertas.length) l.push({ id: 'descubiertas', nombre: 'Descubiertas', grupo: 'Música nueva', rolas: descubiertas });
     l.push({ id: 'fuera', nombre: 'Descartadas', grupo: 'Fuera', rolas: mem.fuera }); if (carpetas.biblioteca.omitidas.length) l.push({ id: 'omitidas', nombre: 'Sin datos', grupo: 'Fuera', rolas: omitidas() }); return l;
@@ -643,7 +648,7 @@
     const q = crear('button', { type: 'button', className: 'accion encola', onclick: () => encolar([r]) }, svg('encola')); q.setAttribute('aria-label', 'Agregar ' + r.t + ' a la cola'); q.title = 'Agregar a la cola'; g.title = 'Me gusta';
     const li = crear('li', { className: (mala ? 'mala ' : '') + (ahora ? 'ahora ' : '') + (o.sel && sel.has(k) ? 'sel' : '') }, b, g, q, m);
     if (o.sel && (modoSel || sel.size)) { b.setAttribute('aria-pressed', String(sel.has(k))); } arrastrable(li, r, o);
-    li.oncontextmenu = (e) => { e.preventDefault(); abrirMenu(opciones(r, o), e.clientX, e.clientY, m); };
+    li._r = r; li._o = o; li.oncontextmenu = (e) => { e.preventDefault(); abrirMenu(opciones(r, o), e.clientX, e.clientY, m); };
     return li;
   }
   // Al volver a pintar, el teclado se queda en la misma rola y el mismo botón
@@ -673,7 +678,7 @@
     document.title = r && suena ? r.t + ' · ' + r.a : 'Crate';
     const q = !!r && claves(mem.quedo).has(C.clave(r));
     document.querySelectorAll('.si').forEach((b) => { b.setAttribute('aria-pressed', String(q)); b.textContent = q ? 'Te gusta' : 'Me gusta'; b.disabled = !r; });
-    document.querySelectorAll('.no,#ant,#sig').forEach((b) => { b.disabled = !r; });
+    document.querySelectorAll('.no,#ant,#sig,#opson').forEach((b) => { b.disabled = !r; }); pintarBajaSon();
     $('barra').disabled = !motor.fuente; document.querySelectorAll('.azar').forEach((b) => b.setAttribute('aria-pressed', String(mem.azar))); pintarRepite();
     const sig = motor.cola.slice(motor.i + 1); $('cuantas').textContent = rolasN(sig.length) + (motor.nombre ? ', ' + motor.nombre : '');
     pon2($('lista'), sig.length ? sig.slice(0, 60).map((x, n) => fila(x, () => motor.ir(motor.cola.indexOf(x)), { cola: x })) : [crear('li', { className: 'vacio', textContent: 'No sigue nada. Agrega rolas desde sus tres puntos.' })]);
@@ -711,6 +716,7 @@
     $('lt').textContent = l.nombre; $('li').textContent = rolasN(v.length) + (completa ? ', ' + (seg >= 3600 ? Math.floor(seg / 3600) + ' h ' : '') + Math.floor(seg % 3600 / 60) + ' min' : '');
     $('azarlista').disabled = $('tocar').disabled = !v.length; $('azarlista').setAttribute('aria-label', 'Al azar: ' + l.nombre); $('tocar').setAttribute('aria-label', (va ? 'Pausar ' : 'Reproducir ') + l.nombre); $('tocar').querySelector('use').setAttribute('href', va ? DE_MENU.pausa : DE_MENU.play);
     pon2($('tabla'), v.length ? v.slice(0, topeTabla).map((r, i) => fila(r, () => tocarLista(l.id, i, true), { n: i + 1, lista: l, ahora: true, sel: true, total: v.length })) : [crear('li', { className: 'vacio', textContent: filtro && l.rolas.length ? 'Nada aquí con “' + filtro + '”.' : l.grupo === 'YemeroFoni' ? (leyendoSC ? 'Leyendo tu SoundCloud. Tarda unos segundos.' : 'Abre los tres puntos y elige Actualizar desde SoundCloud.') : VACIOS[l.id] || 'Esta lista está vacía. Guarda rolas aquí desde sus tres puntos.' })]);
+    { const x = $('chips'), op = l.id === 'quedo' ? Object.entries(GUSTOS).filter(([k, g]) => k === 'todo' || k === gf || mem.quedo.some(g[1])) : []; x.hidden = op.length < 3; x.replaceChildren(...(x.hidden ? [] : op.map(([k, g]) => { const b = crear('button', { type: 'button', textContent: g[0], onclick: () => { gf = k; topeTabla = 100; pintarTodo(); [...$('chips').children].find((y) => y.textContent === g[0]).focus({ preventScroll: true }); } }); b.setAttribute('aria-pressed', String(k === gf)); return b; }))); }
     pintarExtra(l); $('mastabla').hidden = v.length <= topeTabla; $('ordena').hidden = l.rolas.length < 6; if (document.activeElement !== $('filtro')) $('filtro').value = filtro; $('orden').value = mem.orden[l.id] || '';
   }
   const resumen = (c) => { const x = [], m = (n) => n.toLocaleString('es-MX'); if (c.cortas) x.push(m(c.cortas) + (c.cortas === 1 ? ' sample o audio' : ' samples o audios') + ' de menos de un minuto'); if (c.saltadas) x.push(m(c.saltadas) + (c.saltadas === 1 ? ' carpeta' : ' carpetas') + ' de Ableton, samples, stems o packs'); if (c.proyectos) x.push(m(c.proyectos) + (c.proyectos === 1 ? ' proyecto' : ' proyectos') + ' de Ableton'); if (c.iguales) x.push(m(c.iguales) + (c.iguales === 1 ? ' repetida' : ' repetidas')); if (c.omitidas.length) x.push(m(c.omitidas.length) + ' sin artista o título (en la lista Sin datos)'); return x.length ? '. Omití ' + x.join(', ') : ''; };
@@ -744,17 +750,29 @@
     const abre = crear('button', { type: 'button', className: 'abre', onclick: abrir }, portada(rolas, semilla), crear('b', { textContent: nombre }), crear('span', { textContent: dato })), t = crear('li', { className: 'tarjeta' + (va ? ' suena' : '') }, abre);
     if (tocar) { const b = crear('button', { type: 'button', className: 'redondo toca-ya', onclick: tocar }); b.setAttribute('aria-label', (va && motor.estado === 'suena' ? 'Pausar ' : 'Reproducir ') + nombre); b.append(sv(va && motor.estado === 'suena' ? 'pausa' : 'play')); t.append(b); } return t;
   }
+  // Explorar: lo que no tienes, y otra forma de entrar a lo que si
+  function pintarExplorar(todas) {
+    const n = (l) => sonables(l).length, caja = $('exrepisas'), pos = [...caja.querySelectorAll('.repisa')].map((x) => x.scrollLeft), foco = document.activeElement && caja.contains(document.activeElement) ? [...caja.querySelectorAll('button')].indexOf(document.activeElement) : -1;
+    const ul = (h) => { const o = crear('ul', { className: 'repisa' }, ...h); o.setAttribute('role', 'list'); return o; }, sec = (t, cuerpo, boton) => crear('section', { className: 'estante' }, crear('div', { className: 'cabeza' }, crear('h2', { textContent: t }), boton || ''), cuerpo);
+    const lis = (l) => tarjeta({ nombre: l.nombre, dato: rolasN(n(l)), rolas: l.rolas, semilla: l.id, abrir: () => ver('lista', l.id), tocar: n(l) ? () => motor.origen === l.id && motor.fuente ? motor.alternar() : tocarLista(l.id) : null, va: motor.origen === l.id && !!motor.fuente });
+    const nuevas = todas.filter((l) => ['Música nueva', 'Llegaron a tu correo'].includes(l.grupo) && n(l)), para = todas.find((l) => l.id === 'explorar'), v = para ? visibles(para, '') : [], gen = generos().slice(0, 8), ya = new Set(), semillas = [...recientes, ...mem.quedo].filter((r) => r.a && !ya.has(C.norm(r.a)) && ya.add(C.norm(r.a))).slice(0, 10);
+    const ol = crear('ol', { className: 'rolas' }, ...v.slice(0, 5).map((r, i) => fila(r, () => tocarLista(para.id, i, true), { n: i + 1, lista: para, ahora: true })));
+    caja.replaceChildren(...[v.length && sec('Para descubrir hoy', ol, crear('button', { type: 'button', className: 'vertodo', textContent: 'Ver todo', onclick: () => ver('lista', para.id) })), nuevas.length && sec('Música nueva', ul(nuevas.map(lis)), botonAzar('Música nueva', () => nuevas.flatMap((l) => l.rolas), 'azar')),
+      semillas.length && sec('Radio, según lo que escuchas', ul(semillas.map((r) => tarjeta({ nombre: r.a, dato: 'Como ' + r.t, rolas: [r], semilla: r.a, abrir: () => radio(r) })))),
+      gen.length && sec('Géneros en tu música', crear('div', { className: 'accesos' }, ...gen.map((x) => crear('button', { type: 'button', onclick: () => ver('lista', 'genero:' + x.nombre) }, crear('span', {}, crear('b', { textContent: x.nombre }), crear('small', { textContent: rolasN(x.rolas.length) }))))))].filter(Boolean));
+    [...caja.querySelectorAll('.repisa')].forEach((x, i) => { if (pos[i]) x.scrollLeft = pos[i]; }); if (foco >= 0) { const b = caja.querySelectorAll('button')[foco]; if (b) b.focus({ preventScroll: true }); }
+  }
   function pintarInicio(todas) {
     const h = new Date().getHours(), de = (id) => todas.find((x) => x.id === id), n = (l) => sonables(l).length;
     $('saludo').textContent = h >= 5 && h < 12 ? 'Buenos días' : h >= 12 && h < 20 ? 'Buenas tardes' : 'Buenas noches';
-    const bib = de('biblioteca'), pr = de('promos'), hoy = window.CRATE_LISTAS.find((x) => x.id !== 'promos' && x.id !== 'red-axes'), acc = [['gusta', 'Me gusta', n(de('quedo')) ? rolasN(n(de('quedo'))) : 'Aún nada', () => ver('lista', 'quedo')], ['disco', 'Tu biblioteca', bib ? rolasN(bib.rolas.length) : 'Conecta tu PC', () => bib ? ver('lista', 'biblioteca') : ver('carpetas')], ['artista', 'Artistas', '', () => ver('artistas')], ['nueva', 'Música nueva', hoy ? rolasN(n(de(hoy.id))) : '', () => ver('lista', hoy ? hoy.id : 'red-axes')], ['promo', 'Promos', pr ? rolasN(n(pr)) : '', () => ver('lista', 'promos')], ...(srv || bajadas.size ? [['descarga', 'Descargado', estadoBaja() || (bajadas.size ? rolasN(bajadas.size) : 'Aún nada'), () => ver('lista', 'bajadas')]] : []), ['reloj', 'Escuchadas', recientes.length ? rolasN(recientes.length) : 'Aún nada', () => recientes.length ? ver('lista', 'recientes') : nota('Aquí van quedando las rolas que escuchas')], ['cola', 'Cola', rolasN(Math.max(0, motor.cola.length - motor.i - 1)), () => { if ($('aluna') && vista !== 'sonando') $('aluna').onclick(); }], ['pc', 'Tu PC', srv ? 'Conectada' : 'Sin conectar', () => ver('carpetas')]];
+    const bib = de('biblioteca'), acc = [['disco', 'Tu biblioteca', bib ? rolasN(bib.rolas.length) : 'Conecta tu PC', () => bib ? ver('lista', 'biblioteca') : ver('carpetas')], ['artista', 'Artistas', '', () => ver('artistas')], ...(srv || bajadas.size ? [['descarga', 'Descargado', estadoBaja() || (bajadas.size ? rolasN(bajadas.size) : 'Aún nada'), () => ver('lista', 'bajadas')]] : []), ['reloj', 'Escuchadas', recientes.length ? rolasN(recientes.length) : 'Aún nada', () => recientes.length ? ver('lista', 'recientes') : nota('Aquí van quedando las rolas que escuchas')]];
     const foco = document.activeElement && document.activeElement.closest('#v-inicio button'), quien = foco && [...document.querySelectorAll('#v-inicio button')].indexOf(foco);
     $('accesos').replaceChildren(...acc.map(([ic, t, d, f]) => crear('button', { type: 'button', onclick: f }, sv(ic), crear('span', {}, crear('b', { textContent: t }), d ? crear('small', { textContent: d }) : null))));
     const lis = (l) => tarjeta({ nombre: l.nombre, dato: rolasN(n(l)), rolas: l.rolas, semilla: l.id, abrir: () => ver('lista', l.id), tocar: n(l) ? () => motor.origen === l.id && motor.fuente ? motor.alternar() : tocarLista(l.id) : null, va: motor.origen === l.id && !!motor.fuente });
     if (!$('mezcla').onclick) { $('mezcla').onclick = mezclarConNuevas; pintarRitmo(); }
     if (!$('azartodo').firstChild) $('azartodo').append(botonAzar('Toda tu música', todoLoMio, 'azar', 'Al azar'));
     const juntas = (ls) => () => ls.flatMap((l) => l.rolas), rep = (t, hijos, todo, dame) => { if (!hijos.length) return null; const o = crear('ul', { className: 'repisa' }, ...hijos); o.setAttribute('role', 'list'); return crear('section', { className: 'estante' }, crear('div', { className: 'cabeza' }, crear('h2', { textContent: t }), crear('span', { className: 'fila-botones' }, dame ? botonAzar(t, dame, 'azar') : null, todo ? crear('button', { type: 'button', className: 'vertodo', textContent: 'Ver todo', onclick: todo }) : null)), o); };
-    const ab = (l) => l && (n(l) || !['agregadas', 'quedo'].includes(l.id)), sigue = ultimas.map(de).filter(ab).slice(0, 10), pos = [...$('repisas').querySelectorAll('.repisa')].map((x) => x.scrollLeft);
+    const ab = (l) => l && (n(l) || !['agregadas', 'quedo', 'bajadas'].includes(l.id)), sigue = ultimas.map(de).filter(ab).slice(0, 10), pos = [...$('repisas').querySelectorAll('.repisa')].map((x) => x.scrollLeft);
     const nuevasL = todas.filter((l) => ['Música nueva', 'Llegaron a tu correo'].includes(l.grupo) && ab(l)), miasL = todas.filter((l) => mem.mias.some((m) => m.id === l.id)), solasL = todas.filter((l) => l.grupo === 'Se llenan solas');
     $('repisas').replaceChildren(...[
       rep('Sigue escuchando', sigue.map(lis), null, juntas(sigue)),
@@ -768,20 +786,21 @@
   }
   function pintarTodo() {
     pintarAhora(); const todas = listas(); 
-    pintarListas(todas); if (vista === 'lista') pintarLista(virtual(abierta) || todas.find((x) => x.id === abierta) || todas.find((x) => x.id === 'red-axes')); if (vista === 'artistas') pintarArtistas(todas); if (vista === 'inicio') pintarInicio(todas); pintarSel(); if (vista === 'buscar') pintarBusca(todas); pintarCarpetas();
+    pintarListas(todas); if (vista === 'lista') pintarLista(virtual(abierta) || todas.find((x) => x.id === abierta) || todas.find((x) => x.id === 'red-axes')); if (vista === 'artistas') pintarArtistas(todas); if (vista === 'inicio') pintarInicio(todas); if (vista === 'explorar') pintarExplorar(todas); pintarSel(); if (vista === 'buscar') pintarBusca(todas); pintarCarpetas();
   }
   // Cambiar de vista nunca toca lo que suena. Atrás y adelante del navegador funcionan
   function ver(v, id, sinHistoria) {
     if (v !== vista || (id && id !== abierta)) { sel.clear(); modoSel = false; }
+    if (v === 'gusta' || id === 'favoritas') { v = 'lista'; if (abierta !== 'quedo' || id) gf = id ? 'mias' : 'todo'; id = 'quedo'; }
     if (v === 'lista') { if (id && id !== abierta) { topeTabla = 100; filtro = ''; $('filtro').value = ''; } abierta = id || abierta; }
     const cambia = v !== vista || id; vista = v; document.body.dataset.vista = v;
-    for (const x of ['lista', 'buscar', 'inicio', 'sonando', 'carpetas', 'artistas']) $('v-' + x).hidden = x !== v;
-    const cual = v === 'lista' || v === 'carpetas' || v === 'artistas' ? 'listas' : v; document.querySelectorAll('[data-ir]').forEach((b) => { if (b.dataset.ir === cual) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    for (const x of ['lista', 'buscar', 'inicio', 'explorar', 'sonando', 'carpetas', 'artistas']) $('v-' + x).hidden = x !== v;
+    const cual = v === 'lista' && abierta === 'quedo' ? 'gusta' : v === 'lista' || v === 'carpetas' || v === 'artistas' ? 'listas' : v; document.querySelectorAll('[data-ir]').forEach((b) => { if (b.dataset.ir === cual) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     const h = '#' + v + (v === 'lista' ? '/' + encodeURIComponent(abierta) : ''); if (!sinHistoria && location.hash !== h) history.pushState(null, '', h);
     if (v === 'lista' && String(abierta).startsWith('yf-')) alDiaSC(); pintarTodo(); if (cambia) { $('centro').scrollTop = 0; if (chico.matches) scrollTo(0, 0); }
   }
   const chico = matchMedia('(max-width:760px)');
-  function desdeHash() { let [v, id] = location.hash.slice(1).split('/'); try { id = decodeURIComponent(id || ''); } catch (e) { id = ''; } if (!['lista', 'buscar', 'inicio', 'sonando', 'carpetas', 'listas', 'artistas'].includes(v)) v = 'inicio'; if (v === 'listas' && !chico.matches) v = 'inicio'; ver(v, id, true); }
+  function desdeHash() { let [v, id] = location.hash.slice(1).split('/'); try { id = decodeURIComponent(id || ''); } catch (e) { id = ''; } if (!['lista', 'buscar', 'inicio', 'explorar', 'sonando', 'carpetas', 'listas', 'artistas'].includes(v)) v = 'inicio'; if (v === 'listas' && !chico.matches) v = 'inicio'; ver(v, id, true); }
   chico.addEventListener('change', () => { if (vista === 'listas') ver('lista', null, true); });
   let tNota; function nota(txt, deshacer, boton) { const n = $('nota'), b = n.querySelector('button'); n.querySelector('span').textContent = txt; b.textContent = boton || 'Deshacer'; b.hidden = !deshacer; b.onclick = () => { n.hidden = true; if (deshacer) deshacer(); }; n.hidden = false; clearTimeout(tNota); tNota = setTimeout(() => { n.hidden = true; }, boton ? 20000 : deshacer ? 9000 : 5000); }
 
@@ -817,7 +836,7 @@
     const pcr = enPC(r), orden = o.cola ? 'cola' : ordenable(o.lista) ? 'lista' : '';
     return [
       ['Poner después', () => encolar([r], true)], ['Agregar a la cola', () => encolar([r])], o.cola && ['Quitar de la cola', () => { const i = motor.cola.indexOf(o.cola); if (i > motor.i) { motor.cola.splice(i, 1); guardarCola(); pintarTodo(); } }], '-',
-      [q ? 'Ya no me gusta' : 'Me gusta', () => quedar(r)], pcr && (bajadas.has(pcr.ruta) ? ['Quitar descarga', () => quitarBajada(r)] : porBajar.has(pcr.ruta) ? ['Cancelar descarga', () => cancelarBaja(pcr.ruta)] : srv && ['Descargar', () => descargar([r])]),
+      [q ? 'Ya no me gusta' : 'Me gusta', () => quedar(r)], pcr && (bajadas.has(pcr.ruta) ? ['Quitar descarga', () => quitarBajada(r)] : porBajar.has(pcr.ruta) ? ['Cancelar descarga', () => cancelarBaja(pcr.ruta)] : ['Descargar', () => descargar([r])]), !pcr && srv && ['Descargar', () => descargar([r])],
       ultima && ultima !== propia && ['Guardar en ' + ultima.nombre, () => guardarEn(ultima, r)],
       ['Guardar en una lista', null, () => [...mem.mias.filter((l) => !l.sp).map((l) => [l.nombre, () => guardarEn(l, r)]), mem.mias.length ? '-' : null, ['Nueva lista', () => nuevaLista(r)]]],
       propia && ['Quitar de esta lista', () => quitarDe(propia.rolas, r, propia.nombre)], o.lista && o.lista.id === 'omitidas' && ['Sí es una rola: incluirla', () => incluir(r)], suelta && ['Quitar de Agregadas', () => quitarDe(mem.agregadas, r, 'Agregadas')], '-',
@@ -910,7 +929,7 @@
     const a = propia(o.lista.id), v = visibles(o.lista), i = claveLista(v).indexOf(C.clave(r)), otra = v[i + d]; if (otra) moverEn(a, [C.clave(r)], C.clave(otra), d > 0);
   }
   function arrastrable(li, r, o) {
-    li.draggable = true;
+    if (matchMedia('(hover:none)').matches) return; li.draggable = true;
     li.ondragstart = (e) => { const k = C.clave(r), rs = o.sel && sel.has(k) ? elegidas() : [r]; lleva = { rs, cola: o.cola || null, lista: o.lista ? o.lista.id : null }; e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', rs.map((x) => x.a + ' - ' + x.t).join('\n')); document.body.classList.add('llevando'); };
     li.ondragend = () => { lleva = null; limpiaDrop(); document.body.classList.remove('llevando'); };
     const vale = () => lleva && (o.cola || (ordenable(o.lista) && lleva.lista === o.lista.id));
@@ -922,7 +941,7 @@
       guardarCola(); dejar();
     };
   }
-  function recibe(b, l) { if (!propia(l.id) || (mem.mias.find((x) => x.id === l.id) || {}).sp) return; b.ondragover = (e) => { if (!lleva) return; e.preventDefault(); limpiaDrop(); b.classList.add('suelta'); }; b.ondragleave = () => b.classList.remove('suelta'); b.ondrop = (e) => { if (!lleva) return; e.preventDefault(); const rs = lleva.rs; lleva = null; limpiaDrop(); guardarVarias(l.id === 'favoritas' ? 'quedo' : l.id, rs); }; }
+  function recibe(b, l) { if (!propia(l.id) || (mem.mias.find((x) => x.id === l.id) || {}).sp) return; b.ondragover = (e) => { if (!lleva) return; e.preventDefault(); limpiaDrop(); b.classList.add('suelta'); }; b.ondragleave = () => b.classList.remove('suelta'); b.ondrop = (e) => { if (!lleva) return; e.preventDefault(); const rs = lleva.rs; lleva = null; limpiaDrop(); guardarVarias(l.id, rs); }; }
   $('lista').parentElement.ondragover = (e) => { if (lleva && !lleva.cola) e.preventDefault(); }; $('lista').parentElement.ondrop = (e) => { if (!lleva || lleva.cola) return; e.preventDefault(); const rs = lleva.rs; lleva = null; encolar(rs); dejar(); };
 
   // ---------- Repetir y dormir ----------
@@ -1074,7 +1093,35 @@
   $('nueva').onclick = () => nuevaLista(); $('abrircarpetas').onclick = () => ver('carpetas');
   let antesSon = null; const cerrarSon = () => { const a = antesSon || ['inicio']; antesSon = null; ver(...a); };
   $('aluna').onclick = () => { if (vista === 'sonando') return cerrarSon(); antesSon = vista === 'lista' ? ['lista', abierta] : [vista]; ver('sonando'); }; $('bajar').onclick = cerrarSon; document.querySelector('.pista p').onclick = () => { if (chico.matches && vista !== 'sonando') $('aluna').onclick(); };
-  document.querySelectorAll('[data-ir]').forEach((b) => { b.onclick = () => { ver(b.dataset.ir); if (b.dataset.ir === 'buscar') $('texto').focus(); }; });
+  $('opson').onclick = () => { const r = motor.rola, c = $('opson').getBoundingClientRect(); if (r) abrirMenu([...opciones(r, {}), '-', ['Temporizador para dormir', () => document.querySelector('#v-sonando .dormir').onclick()]], c.right, c.bottom, $('opson')); };
+
+  // ---------- Gestos en el celular ----------
+  // Rola: a la derecha va a la cola, a la izquierda a Me gusta, y mantener presionado abre sus opciones.
+  // Reproductor: a los lados cambia de rola, hacia arriba abre la pantalla y hacia abajo la cierra.
+  { let g = null, callaHasta = 0; const quieto = (ms = 500) => { callaHasta = Date.now() + ms; };
+    addEventListener('click', (e) => { if (Date.now() < callaHasta && e.isTrusted) { e.preventDefault(); e.stopPropagation(); callaHasta = 0; } }, true);
+    const suelta = () => { if (!g) return; clearTimeout(g.t); if (g.li) { const li = g.li; li.classList.remove('desliza'); li.style.transform = ''; delete li.dataset.va; } g = null; };
+    addEventListener('touchstart', (e) => {
+      suelta(); if (e.touches.length > 1 || !$('menu').hidden || document.querySelector('dialog[open]')) return; const p = e.touches[0], li = e.target.closest('.rolas > li'), zona = e.target.closest('.pista') ? 'mini' : e.target.closest('#v-sonando .luna, #v-sonando h1, #v-sonando > p') ? 'son' : '';
+      // El borde izquierdo es el gesto de regresar del iPhone
+      if (p.clientX < 22 || (!zona && !(li && li._r)) || modoSel) return; g = { x: p.clientX, y: p.clientY, dx: 0, dy: 0, li: zona ? null : li, zona, eje: '' };
+      const r = zona ? motor.rola : li._r, o = zona ? {} : li._o; if (r) g.t = setTimeout(() => { const de = zona ? $('aluna') : li.querySelector('.mas'); suelta(); quieto(); abrirMenu(opciones(r, o), innerWidth / 2, innerHeight / 2, de); addEventListener('touchend', () => quieto(), { once: true }); }, 480);
+    }, { passive: true });
+    addEventListener('touchmove', (e) => {
+      if (!g) return; const p = e.touches[0]; g.dx = p.clientX - g.x; g.dy = p.clientY - g.y; if (!g.eje) { if (Math.hypot(g.dx, g.dy) < 10) return; clearTimeout(g.t); g.eje = Math.abs(g.dx) > Math.abs(g.dy) * 1.3 ? 'x' : 'y'; if (g.li && g.eje === 'y') { suelta(); return; } if (g.li) g.li.classList.add('desliza'); }
+      if (e.cancelable) e.preventDefault(); if (!g.li) return; const cola = !!g.li._o.cola, dx = Math.max(-110, Math.min(cola ? 0 : 110, g.dx)); g.li.style.transform = 'translateX(' + dx + 'px)'; g.li.dataset.va = dx > 0 ? 'cola' : cola ? 'quitar' : 'gusta'; g.li.dataset.listo = String(Math.abs(dx) > 64);
+    }, { passive: false });
+    addEventListener('touchend', () => {
+      if (!g) return; const { dx, dy, eje, li, zona } = g; if (eje) quieto(120); suelta(); if (!eje) return;
+      if (li) { const r = li._r, o = li._o; if (Math.abs(dx) <= 64) return; if (o.cola) { if (dx < 0) { const i = motor.cola.indexOf(o.cola); if (i > motor.i) { motor.cola.splice(i, 1); guardarCola(); pintarTodo(); nota('Quité "' + r.t + '" de la cola', () => { motor.cola.splice(Math.max(i, motor.i + 1), 0, o.cola); guardarCola(); pintarTodo(); }); } } } else if (dx > 0) encolar([r]); else quedar(r); return; }
+      if (eje === 'x') { if (Math.abs(dx) > 45 && motor.rola) $(dx < 0 ? 'sig' : 'ant').click(); } else if (zona === 'mini' ? dy < -30 && vista !== 'sonando' : dy > 70) $('aluna').onclick();
+    });
+    addEventListener('touchcancel', suelta);
+    if (matchMedia('(hover:none)').matches && !lee('crate-gestos')) { const m = setInterval(() => { if (vista !== 'lista' || !$('nota').hidden || !document.querySelector('#tabla .toca')) return; clearInterval(m); pon('crate-gestos', 1); nota('Desliza una rola a la derecha para la cola o a la izquierda para Me gusta. Mantenla presionada para ver más', () => {}, 'Entendido'); }, 1500); } }
+  document.querySelectorAll('[data-ir]').forEach((b) => { b.onclick = () => {
+    // Tocar la pestaña en la que ya estas sube al principio, como en las apps que ya usas
+    if (b.getAttribute('aria-current') && !(b.dataset.ir === 'listas' && vista !== 'listas')) { const suave = matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'; if (chico.matches) scrollTo({ top: 0, behavior: suave }); else $('centro').scrollTo({ top: 0, behavior: suave }); if (vista === 'buscar') { $('texto').focus(); $('texto').select(); } return; }
+    ver(b.dataset.ir); if (b.dataset.ir === 'buscar') $('texto').focus(); }; });
   $('vercola').onclick = () => { mem.sincola = !mem.sincola; guardar(); ponCola(); }; const ponCola = () => { document.body.classList.toggle('sincola', !!mem.sincola); $('vercola').setAttribute('aria-pressed', String(!mem.sincola)); }; ponCola();
   $('barra').oninput = () => { arrastra = true; }; $('barra').onchange = () => { const { d } = motor.tiempo(); if (d) motor.buscar($('barra').value / 1000 * d); arrastra = false; }; for (const x of ['pointerup', 'pointercancel', 'blur', 'keyup']) $('barra').addEventListener(x, () => setTimeout(() => { arrastra = false; }));
   $('vol').value = vol; $('vol').oninput = () => { vol = mem.vol = Number($('vol').value); motor.volumen(vol); guardar(); };

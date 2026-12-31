@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://www.youtube.com">
 <link rel="preconnect" href="https://i.ytimg.com">
 <link rel="preload" href="titulos.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="estilo.css?v=22">
+<link rel="stylesheet" href="estilo.css?v=23">
 </head>
 <body data-vista="lista">
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
@@ -42,6 +42,7 @@
   <symbol id="i-nueva" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3"/></symbol>
   <symbol id="i-pc" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 5h16v11H4zM9 20h6M12 16v4"/></symbol>
   <symbol id="i-reloj" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.500 2"/></symbol>
+  <symbol id="i-explora" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.800 8.200l-2.200 5.400-5.400 2.200 2.200-5.400z"/></g></symbol>
   <symbol id="i-descarga" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12M7 10.500l5 5 5-5M4 20.500h16"/></symbol>
   <symbol id="i-baja" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 9l7 7 7-7"/></symbol>
 </defs></svg>
@@ -59,6 +60,7 @@
   <nav class="listas" aria-label="Tus listas">
     <h1 class="chicoh">Tus listas</h1>
     <button type="button" class="irinicio" data-ir="inicio"><svg aria-hidden="true"><use href="#i-inicio"/></svg>Inicio</button>
+    <button type="button" class="irinicio" data-ir="explorar"><svg aria-hidden="true"><use href="#i-explora"/></svg>Explorar</button>
     <div id="listas"></div>
     <button type="button" id="nueva" class="linea">Nueva lista</button>
     <button type="button" id="sabia" class="linea">Lista inteligente</button><button type="button" id="spotify" class="linea">Traer de Spotify</button><input id="spfile" type="file" accept=".zip,.json,.csv" multiple hidden>
@@ -73,6 +75,7 @@
         <button type="button" id="opclista" class="mas" aria-label="Opciones de esta lista" aria-haspopup="menu"><svg aria-hidden="true"><use href="#i-mas"/></svg></button>
       </div>
       <div id="lbaja" class="bajando" hidden></div>
+      <div id="chips" class="chips" role="group" aria-label="Qué ver" hidden></div>
       <div id="ordena" class="ordena" hidden><label class="oculto" for="filtro">Filtrar en esta lista</label><input id="filtro" type="search" placeholder="Filtrar en esta lista" autocomplete="off" spellcheck="false"><label class="oculto" for="orden">Ordenar</label><select id="orden"><option value="">Orden de la lista</option><option value="t">Título</option><option value="a">Artista</option><option value="d">Duración</option></select></div>
       <ol id="tabla" class="rolas"></ol>
       <button type="button" id="mastabla" class="linea" hidden>Ver más</button>
@@ -101,14 +104,19 @@
       <div id="repisas"></div>
     </section>
 
+    <section id="v-explorar" class="vista" hidden>
+      <h1>Explorar</h1>
+      <div id="exrepisas"></div>
+    </section>
+
     <section id="v-sonando" class="vista" hidden>
-      <button type="button" id="bajar" class="icono" aria-label="Cerrar y volver"><svg aria-hidden="true"><use href="#i-baja"/></svg></button>
+      <button type="button" id="bajar" class="icono" aria-label="Cerrar y volver"><svg aria-hidden="true"><use href="#i-baja"/></svg></button><button type="button" id="opson" class="icono" aria-label="Opciones de esta rola" aria-haspopup="menu"><svg aria-hidden="true"><use href="#i-mas"/></svg></button>
       <svg class="luna" viewBox="30 0 740 800" aria-hidden="true">
         <circle cx="400" cy="400" r="349" fill="#222120"/><path id="luz2" fill="#F7E58A"/>
         <circle cx="400" cy="400" r="349" fill="none" stroke="#3B343A" stroke-width="2"/><image href="moon_face.png" width="800" height="800"/>
       </svg>
       <h1 id="t2"></h1><p id="a2"></p>
-      <div class="fila-botones"><button type="button" class="no linea">Descartar</button><button type="button" class="si verde" aria-pressed="false">Me gusta</button><button type="button" class="icono azar chico" aria-pressed="false" aria-label="Al azar"><svg aria-hidden="true"><use href="#i-azar"/></svg></button><button type="button" class="icono repetir chico" aria-pressed="false" aria-label="Repetir"><svg aria-hidden="true"><use href="#i-repite"/></svg></button><button type="button" class="icono dormir chico" aria-pressed="false" aria-label="Temporizador para dormir" aria-haspopup="menu"><svg aria-hidden="true"><use href="#i-duerme"/></svg></button></div>
+      <div class="fila-botones"><button type="button" class="no linea">Descartar</button><button type="button" id="bajason" class="linea conicono" hidden></button><button type="button" class="si verde" aria-pressed="false">Me gusta</button><button type="button" class="icono azar chico" aria-pressed="false" aria-label="Al azar"><svg aria-hidden="true"><use href="#i-azar"/></svg></button><button type="button" class="icono repetir chico" aria-pressed="false" aria-label="Repetir"><svg aria-hidden="true"><use href="#i-repite"/></svg></button><button type="button" class="icono dormir chico" aria-pressed="false" aria-label="Temporizador para dormir" aria-haspopup="menu"><svg aria-hidden="true"><use href="#i-duerme"/></svg></button></div>
     </section>
 
     <section id="v-artistas" class="vista" hidden>
@@ -160,8 +168,10 @@
 
   <nav class="abajo" aria-label="Secciones">
     <button type="button" data-ir="inicio"><svg aria-hidden="true"><use href="#i-inicio"/></svg>Inicio</button>
+    <button type="button" data-ir="explorar"><svg aria-hidden="true"><use href="#i-explora"/></svg>Explorar</button>
     <button type="button" data-ir="buscar"><svg aria-hidden="true"><use href="#i-busca"/></svg>Buscar</button>
-    <button type="button" data-ir="listas"><svg aria-hidden="true"><use href="#i-listas"/></svg>Tus listas</button>
+    <button type="button" data-ir="gusta"><svg aria-hidden="true"><use href="#i-gusta"/></svg>Me gusta</button>
+    <button type="button" data-ir="listas"><svg aria-hidden="true"><use href="#i-listas"/></svg>Listas</button>
   </nav>
 </div>
 
@@ -172,13 +182,13 @@
 <dialog id="dlg" aria-labelledby="dt"><form method="dialog"><h2 id="dt"></h2><div id="dtxt"></div><label for="dcampo" id="detiqueta"></label><input id="dcampo" autocomplete="off" spellcheck="false" required><div class="fila-botones"><button type="button" id="dno" class="linea">Cancelar</button><button type="submit" id="dsi" class="amarillo"></button></div></form></dialog>
 <div id="nota" class="nota" role="status" hidden><span></span><button type="button" hidden>Deshacer</button></div>
 <noscript>Crate necesita JavaScript para reproducir.</noscript>
-<script src="listas.js?v=22"></script>
-<script src="core.js?v=22"></script>
-<script src="datos.js?v=22"></script>
-<script src="servidor.js?v=22"></script>
-<script src="descubre.js?v=22"></script>
-<script src="catalogo.js?v=22"></script>
-<script src="descargas.js?v=22"></script>
-<script src="app.js?v=22"></script>
+<script src="listas.js?v=23"></script>
+<script src="core.js?v=23"></script>
+<script src="datos.js?v=23"></script>
+<script src="servidor.js?v=23"></script>
+<script src="descubre.js?v=23"></script>
+<script src="catalogo.js?v=23"></script>
+<script src="descargas.js?v=23"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>
