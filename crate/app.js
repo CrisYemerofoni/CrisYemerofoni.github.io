@@ -336,7 +336,7 @@
   let miSC = (() => { const x = lee('crate-sc'); return x && Array.isArray(x.l) ? { en: +x.en || 0, l: x.l.filter((r) => buena(r) && r.sc) } : { en: 0, l: [] }; })(), yfV = null, leyendoSC = false;
   function listasYF() {
     if (yfV) return yfV; const p = K.separa(miSC.l), g = 'YemeroFoni';
-    yfV = [{ id: 'yf-released', nombre: 'Released', grupo: g, rolas: p.lanzadas }, { id: 'yf-unreleased', nombre: 'Unreleased', grupo: g, rolas: p.ineditas }];
+    yfV = [{ id: 'yf-released', nombre: 'Released', grupo: g, rolas: p.lanzadas }, { id: 'yf-unreleased', nombre: 'SoundCloud', grupo: g, rolas: p.ineditas }];
     if (p.sets.length) yfV.push({ id: 'yf-sets', nombre: 'Tus sets y mezclas', grupo: g, rolas: p.sets }); if (miSC.l.length) yfV.push({ id: 'yf-todo', nombre: 'Todo tu SoundCloud', grupo: g, rolas: miSC.l }); return yfV;
   }
   async function leerSC(url, avisa) { if (!(window.SC && window.SC.Widget)) await apiSC(); return K.leer(url, avisa); }
