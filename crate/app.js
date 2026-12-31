@@ -252,8 +252,10 @@
     au.onloadedmetadata = () => ev && isFinite(au.duration) && ev.datos({ d: Math.round(au.duration) });
     return {
       async sonar(ref, e, vivo) {
-        const c = carpetas[ref.carpeta];
-        if (c && c.remoto) { const id = idsPC.get(ref.ruta); if (!srv || !id) throw new Error('no está'); if (url) URL.revokeObjectURL(url); url = ''; ev = e; au.volume = vol / 100; au.src = srv.url(id, ref.ruta, puedeAiff); }
+        const c = carpetas[ref.carpeta], lista = listaYa && listaYa.ruta === ref.ruta ? listaYa : null; let b = null; if (lista) listaYa = null;
+        if (!lista && bajadas.has(ref.ruta)) { try { b = await blobDe(ref.ruta); } catch (x) {} if (!vivo()) return; if (!b) { bajadas.delete(ref.ruta); guardaBajadas(); } }
+        if (lista || b) { if (url) URL.revokeObjectURL(url); url = lista ? lista.url : URL.createObjectURL(b); ev = e; au.volume = vol / 100; au.src = url; }
+        else if (c && c.remoto) { const id = idsPC.get(ref.ruta); if (!srv || !id) throw new Error('no está'); if (url) URL.revokeObjectURL(url); url = ''; ev = e; au.volume = vol / 100; au.src = srv.url(id, ref.ruta, puedeAiff); }
         else {
         let f = await abrirArchivo(ref); if (!vivo()) return;
         if (/\.aiff?$/i.test(ref.ruta)) f = new Blob([C.aiffAWav(await f.arrayBuffer())], { type: 'audio/wav' });
@@ -331,6 +333,52 @@
   }
   function mostrar(q) { const v = q === 'yt' || q === 'sc'; $('caja').hidden = !v; $('cajayt').hidden = q !== 'yt'; $('cajasc').hidden = q !== 'sc'; document.body.classList.toggle('convideo', v); }
 
+  // ---------- Descargado: musica de tu PC guardada en este aparato ----------
+  const B = window.CrateDescargas, mb = (n) => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(n / 1e6)) + ' MB';
+  const bajadas = new Map(((l) => Array.isArray(l) ? l : [])(lee('crate-bajadas')).filter((r) => buena(r) && r.archivo).map((r) => [r.archivo, r])), porBajar = new Map(((l) => Array.isArray(l) ? l : [])(lee('crate-porbajar')).filter((r) => buena(r) && r.archivo).map((r) => [r.archivo, r]));
+  let bajando = null, cortaBaja = null, tandaBaja = 0, listasBaja = 0, fallaBaja = 0, pausaBaja = '', tBaja = 0;
+  const guardaBajadas = () => { pon('crate-bajadas', [...bajadas.values()]); pon('crate-porbajar', [...porBajar.values()]); };
+  // De donde sale la rola en tu PC, si esta ahi
+  const enPC = (r) => { const f = todasFuentes(r).find((x) => x.tipo === 'archivo'); return f && (bajadas.has(f.ref.ruta) || (carpetas[f.ref.carpeta] && carpetas[f.ref.carpeta].remoto)) ? f.ref : null; };
+  const yaBajada = (r) => { const f = bajadas.size && todasFuentes(r)[0]; return !!(f && f.tipo === 'archivo' && bajadas.has(f.ref.ruta)); };
+  const pesoBajadas = () => [...bajadas.values()].reduce((a, r) => a + (r.tam || 0), 0);
+  const estadoBaja = () => porBajar.size ? pausaBaja || 'Descargando ' + Math.min(listasBaja + 1, tandaBaja || porBajar.size) + ' de ' + Math.max(tandaBaja, listasBaja + porBajar.size) : '';
+  async function descargar(rolas, seguro) {
+    if (!B.puede()) { nota('Este navegador no deja guardar música'); return; }
+    const l = rolas.map((r) => [r, enPC(r)]), nuevas = l.filter(([, f]) => f && !bajadas.has(f.ruta) && !porBajar.has(f.ruta)).map(([r, f]) => ({ a: r.a, t: r.t, d: r.d || 0, ...(r.b ? { b: r.b } : {}), archivo: f.ruta, carpeta: f.carpeta })), sin = l.filter(([, f]) => !f).length;
+    if (!nuevas.length) { nota(sin === l.length ? 'Solo se descarga la música de tu PC. ' + (l.length === 1 ? 'Esta rola viene' : 'Estas rolas vienen') + ' de YouTube o SoundCloud' : 'Ya están descargadas o en camino'); return; }
+    if (!srv) { nota('Conecta tu PC para descargar'); return; }
+    const pide = nuevas.reduce((a, r) => a + B.peso(r), 0), libre = await B.libre();
+    if (pide > libre * .9) { nota('No caben: son unos ' + mb(pide) + ' y este aparato deja usar ' + mb(libre) + '. Prueba con una lista más corta'); return; }
+    if (nuevas.length > 30 && !seguro) { nota(rolasN(nuevas.length) + ', hasta ' + mb(pide) + (sin ? '. ' + rolasN(sin) + (sin === 1 ? ' no está' : ' no están') + ' en tu PC' : ''), () => descargar(rolas, true), 'Descargar'); return; }
+    if (!porBajar.size) { tandaBaja = 0; listasBaja = 0; fallaBaja = 0; } for (const r of nuevas) porBajar.set(r.archivo, r); tandaBaja += nuevas.length; pausaBaja = ''; guardaBajadas(); B.cuidar();
+    nota((nuevas.length === 1 ? 'Descargando ' + nuevas[0].t : 'Descargando ' + rolasN(nuevas.length)) + (sin ? '. ' + rolasN(sin) + (sin === 1 ? ' no está' : ' no están') + ' en tu PC' : '')); pintarTodo(); bajarSigue();
+  }
+  // Una por una; si tu PC no contesta o cierras Crate, sigue despues donde se quedo
+  async function bajarSigue() {
+    if (bajando || !porBajar.size || !srv) return; if (navigator.onLine === false) { pausaBaja = 'En espera de internet'; pintarBaja(); return; }
+    clearTimeout(tBaja); const r = porBajar.values().next().value, k = r.archivo; if (!idsPC.has(k)) { if (leyendoPC || !idsPC.size) { tBaja = setTimeout(bajarSigue, 5000); return; } porBajar.delete(k); fallaBaja++; guardaBajadas(); return finBaja(); }
+    bajando = k; cortaBaja = new AbortController(); pausaBaja = ''; pintarBaja(); let mal = '';
+    try { const tam = await B.guardar(k, r.d, srv.paraBajar(idsPC.get(k), k, puedeAiff), cortaBaja.signal); if (porBajar.has(k)) { bajadas.set(k, { ...r, tam, en: Date.now() }); listasBaja++; } else await B.borrar(k); porBajar.delete(k); }
+    catch (e) { mal = e.tipo || 'otro'; }
+    bajando = null; cortaBaja = null;
+    if (mal === 'lejos') { pausaBaja = 'En espera de tu PC'; tBaja = setTimeout(bajarSigue, 30000); pintarBaja(); return; }
+    if (mal === 'lleno') { porBajar.clear(); guardaBajadas(); pintarTodo(); nota('Se llenó el espacio de este aparato. Lo que ya bajó se queda'); return; }
+    if (mal && mal !== 'cancelada') { porBajar.delete(k); fallaBaja++; }
+    guardaBajadas(); if (!pintarBaja()) pintarTodo(); finBaja();
+  }
+  function finBaja() { if (porBajar.size) { bajarSigue(); return; } if (listasBaja || fallaBaja) nota(listasBaja ? (listasBaja === 1 ? '1 rola lista' : rolasN(listasBaja) + ' listas') + ' para escuchar sin internet' + (fallaBaja ? '. ' + rolasN(fallaBaja) + (fallaBaja === 1 ? ' no bajó' : ' no bajaron') : '') : 'No se pudo descargar. Revisa que tu PC tenga ' + (fallaBaja === 1 ? 'esa rola' : 'esas rolas')); listasBaja = tandaBaja = fallaBaja = 0; pintarTodo(); }
+  // Mientras baja solo se actualiza el avance, sin repintar todo
+  function pintarBaja() { if (vista === 'lista' && abierta === 'bajadas') { pintarTodo(); return true; } if (vista === 'carpetas') pintarCarpetas(); return false; }
+  function cancelarBaja(k) { if (k) porBajar.delete(k); else porBajar.clear(); if (cortaBaja && (!k || bajando === k)) cortaBaja.abort(); if (!porBajar.size) { clearTimeout(tBaja); pausaBaja = ''; } guardaBajadas(); pintarTodo(); }
+  async function quitarBajada(r) { const f = enPC(r); if (!f) return; const x = bajadas.get(f.ruta); bajadas.delete(f.ruta); guardaBajadas(); pintarTodo(); await B.borrar(f.ruta); nota('Quité la descarga de ' + r.t, srv && x ? () => descargar([x], true) : null, 'Volver a bajar'); }
+  function borrarBajadas() { const n = bajadas.size, t = pesoBajadas(); nota('¿Borrar ' + (n === 1 ? 'la descarga' : 'las ' + n + ' descargas') + '? Liberas ' + mb(t) + '. Tu música sigue en tu PC', async () => { cancelarBaja(); bajadas.clear(); guardaBajadas(); pintarTodo(); await B.borrarTodo(); nota('Borré las descargas'); }, 'Borrar'); }
+  // Si el sistema borro algo para liberar espacio, deja de aparecer como descargado
+  async function revisarBajadas() { if (!B.puede() || !bajadas.size) return; try { const hay = await B.rutas(); let n = 0; for (const k of [...bajadas.keys()]) if (!hay.has(k)) { bajadas.delete(k); n++; } if (n) { guardaBajadas(); pintarTodo(); } } catch (e) {} }
+  // La que sigue se abre antes de tiempo, para que pase sola con la pantalla bloqueada
+  let listaYa = null; async function abreSiguiente(f) { if (!f || f.tipo !== 'archivo' || !bajadas.has(f.ref.ruta) || (listaYa && listaYa.ruta === f.ref.ruta)) return; const b = await blobDe(f.ref.ruta); if (!b) return; if (listaYa) URL.revokeObjectURL(listaYa.url); listaYa = { ruta: f.ref.ruta, url: URL.createObjectURL(b) }; }
+  async function blobDe(ruta) { const b = await B.leer(ruta); return b && /\.aiff?$/i.test(ruta) && !/mpeg|mp3/i.test(b.type) && !puedeAiff ? new Blob([C.aiffAWav(await b.arrayBuffer())], { type: 'audio/wav' }) : b; }
+
   // ---------- YemeroFoni: lo lanzado en Spotify y lo que solo esta en SoundCloud ----------
   const K = window.CrateCatalogo, PERFIL = 'https://soundcloud.com/yemero-foni', SOLOSC = ['yf-sets', 'yf-todo'];
   let miSC = (() => { const x = lee('crate-sc'); return x && Array.isArray(x.l) ? { en: +x.en || 0, l: x.l.filter((r) => buena(r) && r.sc) } : { en: 0, l: [] }; })(), yfV = null, leyendoSC = false;
@@ -374,8 +422,9 @@
   function listas() {
     const l = []; if (carpetas.biblioteca.archivos.length) l.push({ id: 'biblioteca', nombre: 'Tu biblioteca', grupo: 'Tuyas', rolas: biblioteca() });
     l.push(...mem.mias.filter((x) => !x.sp).map((x) => ({ ...x, grupo: 'Tuyas' })), { id: 'agregadas', nombre: 'Agregadas', grupo: 'Tuyas', rolas: mem.agregadas });
+    if (srv || bajadas.size) l.push({ id: 'bajadas', nombre: 'Descargado', grupo: 'Tuyas', rolas: [...bajadas.values()].sort((x, y) => (y.en || 0) - (x.en || 0)) });
     if (recientes.length) l.push({ id: 'recientes', nombre: 'Escuchadas hace poco', grupo: 'Tuyas', rolas: recientes });
-    const yf = listasYF(), sp = mem.mias.filter((x) => x.sp).map((x) => ({ ...x, grupo: 'De Spotify' })); l.push(...yf, ...inteligentes([...l.filter((x) => x.id !== 'recientes' && !SOLOSC.includes(x.id)), ...yf.slice(0, 2), ...sp]), ...sp);
+    const yf = listasYF(), sp = mem.mias.filter((x) => x.sp).map((x) => ({ ...x, grupo: 'De Spotify' })); l.push(...yf, ...inteligentes([...l.filter((x) => !['recientes', 'bajadas'].includes(x.id) && !SOLOSC.includes(x.id)), ...yf.slice(0, 2), ...sp]), ...sp);
     // Me gusta junta la musica nueva; lo que marcas de tu propia biblioteca va aparte
     const tuya = (r) => r.carpeta === 'biblioteca', favoritas = mem.quedo.filter(tuya); if (favoritas.length) l.splice(l[0].id === 'biblioteca' ? 1 : 0, 0, { id: 'favoritas', nombre: 'Favoritas', grupo: 'Tuyas', rolas: favoritas });
     l.push({ id: 'quedo', nombre: 'Me gusta', grupo: 'Música nueva', rolas: mem.quedo.filter((r) => !tuya(r)) });
@@ -434,7 +483,7 @@
     vCache = { ks, v }; return v;
   }
   const esGenero = (id) => String(id).startsWith('genero:'), virtual = (id) => esArtista(id) ? deArtista(id) : esGenero(id) ? deGenero(id) : null;
-  const propias = (l) => !['fuera', 'omitidas', 'recientes', ...SOLOSC].includes(l.id) && l.grupo !== 'Se llenan solas';
+  const propias = (l) => !['fuera', 'omitidas', 'recientes', 'bajadas', ...SOLOSC].includes(l.id) && l.grupo !== 'Se llenan solas';
   const todoLoMio = () => acervo([...listas().filter((l) => propias(l) && l.id !== 'descubiertas'), { rolas: mem.quedo }]);
   function deGenero(id) { const g = id.slice(7), k = C.norm(g); return { id, nombre: g, grupo: 'Géneros', rolas: todoLoMio().filter((r) => C.norm(r.g) === k) }; }
   function generos() { const m = new Map(); for (const r of todoLoMio()) if (r.g) { const k = C.norm(r.g), x = m.get(k); if (x) x.rolas.push(r); else m.set(k, { nombre: r.g, rolas: [r] }); } return [...m.values()].sort((a, b) => b.rolas.length - a.rolas.length); }
@@ -461,7 +510,7 @@
   // Rolas que solo traen nombre: el video encontrado se recuerda para no gastar otra búsqueda
   const hallados = new Map(Object.entries(lee('crate-hallados') || {}));
   const todasFuentes = (r) => { const f = C.fuentes(r, indice); if (f.length) return f; const h = hallados.get(C.clave(r)); return h ? [{ tipo: 'youtube', ref: h }] : h == null && yt.clave && r.t && r.a ? [{ tipo: 'busca', ref: r }] : []; };
-  const fuentesDe = (r) => todasFuentes(r).filter((f) => f.tipo !== 'archivo' || (carpetas[f.ref.carpeta] && (carpetas[f.ref.carpeta].remoto || (!noAbre(carpetas[f.ref.carpeta]) && carpetas[f.ref.carpeta].dir))));
+  const fuentesDe = (r) => todasFuentes(r).filter((f) => f.tipo !== 'archivo' || bajadas.has(f.ref.ruta) || (carpetas[f.ref.carpeta] && (carpetas[f.ref.carpeta].remoto || (!noAbre(carpetas[f.ref.carpeta]) && carpetas[f.ref.carpeta].dir))));
   const motor = new C.Motor({ salidas: { archivo, youtube, soundcloud, busca: { ...youtube, async sonar(r, e, vivo) { const id = await buscaUna(r); if (!vivo()) return; if (!id) { e.falla(); return; } await youtube.sonar(id, e, vivo); } } }, fuentesDe, enLinea: () => navigator.onLine !== false, permiso: (r) => !!cerrada(r), aviso });
   let ultimo = 0; // segundo por el que va la rola
   function aviso(q) {
@@ -584,7 +633,7 @@
     const f = todasFuentes(r)[0], k = C.clave(r), mala = motor.malas.has(k), ahora = o.ahora && motor.rola && C.clave(motor.rola) === k;
     const b = crear('button', { type: 'button', className: 'toca', onclick: (e) => { if (amplio.matches && e.target.closest('.art') && !modoSel && !e.ctrlKey && !e.metaKey && !e.shiftKey) return verArtista(r); if (o.sel && (modoSel || e.ctrlKey || e.metaKey || e.shiftKey)) return elegir(r, e.shiftKey); return ahora && motor.fuente ? motor.alternar() : tocar(); } },
       crear('span', { className: 'num' }, crear('i', { textContent: o.n || '' }), svg(ahora && ['suena', 'cargando'].includes(motor.estado) ? 'pausa' : 'play'), crear('img', { src: 'moon_logo.png', alt: '', width: 17, height: 22 })),
-      o.sinfoto ? null : portada([r], r.a + r.t), crear('span', { className: 'n' }, crear('b', { textContent: r.t }), crear('span', {}, r.a ? crear('span', { className: 'art', textContent: r.a, title: 'Ver artista' }) : 'Sin artista', o.de ? ' · ' + o.de : ''), r.nueva && o.cola ? crear('em', { className: 'nueva', textContent: 'Nueva' }) : null),
+      o.sinfoto ? null : portada([r], r.a + r.t), crear('span', { className: 'n' }, crear('b', { textContent: r.t }), crear('span', {}, yaBajada(r) ? crear('i', { className: 'bajada', title: 'Descargada' }, svg('descarga'), crear('span', { className: 'oculto', textContent: 'Descargada. ' })) : null, r.a ? crear('span', { className: 'art', textContent: r.a, title: 'Ver artista' }) : 'Sin artista', o.de ? ' · ' + o.de : ''), r.nueva && o.cola ? crear('em', { className: 'nueva', textContent: 'Nueva' }) : null),
       crear('span', { className: 'f' + (f && f.tipo === 'archivo' ? ' mio' : ''), textContent: mala ? 'No sonó' : f ? (f.tipo === 'busca' ? 'Se busca' : C.NOMBRE[f.tipo]) : r.t && r.a && !yt.clave ? 'Falta YouTube' : 'Sin fuente' }),
       crear('span', { className: 'd', textContent: r.d ? C.tiempo(r.d) : '' }));
     b.dataset.k = k; if (ahora) b.setAttribute('aria-current', 'true');
@@ -648,12 +697,14 @@
     const falta = Object.values(carpetas).some((c) => noAbre(c)); $('abrircarpetas').textContent = falta ? 'Carpetas: falta permiso' : 'Tu PC y carpetas';
   }
   function pintarExtra(l) {
-    const e = $('lextra'), a = esArtista(l.id); e.hidden = !a; if (!a) return e.replaceChildren(); const n = l.nombre, con = suenaCon(n), o = crear('ul', { className: 'repisa' }, ...con.map((x) => tarjeta({ nombre: x.nombre, dato: 'Artista', rolas: [x.r], semilla: x.nombre, abrir: () => ver('lista', 'artista:' + x.nombre) }))); o.setAttribute('role', 'list');
+    const e = $('lextra'), a = esArtista(l.id);
+{ const t = l.id === 'bajadas' ? estadoBaja() : '', x = $('lbaja'); x.hidden = l.id !== 'bajadas' || (!t && !bajadas.size); x.replaceChildren(...(x.hidden ? [] : [crear('span', { textContent: [t, bajadas.size ? mb(pesoBajadas()) + ' en este aparato' : ''].filter(Boolean).join(' · ') }), t ? crear('button', { type: 'button', className: 'linea', textContent: 'Cancelar', onclick: () => cancelarBaja() }) : ''])); }
+    e.hidden = !a; if (!a) return e.replaceChildren(); const n = l.nombre, con = suenaCon(n), o = crear('ul', { className: 'repisa' }, ...con.map((x) => tarjeta({ nombre: x.nombre, dato: 'Artista', rolas: [x.r], semilla: x.nombre, abrir: () => ver('lista', 'artista:' + x.nombre) }))); o.setAttribute('role', 'list');
     e.replaceChildren(...(con.length ? [crear('div', { className: 'cabeza' }, crear('h2', { textContent: 'Suena con' })), o] : []), crear('button', { type: 'button', className: 'linea', textContent: 'Buscar más de ' + n, onclick: () => { $('texto').value = q = n; antes = [vista, abierta]; ver('buscar'); if (yt.clave) buscarYT(); } }));
   }
   $('azarlista').onclick = () => { const l = lista(abierta); tocarAzar(l.nombre, visibles(l), l.id); };
   $('azarartistas').append(botonAzar('Todos tus artistas', todoLoMio, 'azar', 'Al azar'));
-  const VACIOS = { agregadas: 'Los links que pegas arriba aparecen aquí.', quedo: 'Toca el corazón de una rola nueva y se guarda aquí.', omitidas: 'Nada quedó fuera por falta de datos.', fuera: 'Lo que descartas deja de sonar y queda aquí por si cambias de idea.' };
+  const VACIOS = { bajadas: 'Guarda música de tu PC en este aparato para oírla sin internet: abre los tres puntos de una rola o de una lista y elige Descargar.', agregadas: 'Los links que pegas arriba aparecen aquí.', quedo: 'Toca el corazón de una rola nueva y se guarda aquí.', omitidas: 'Nada quedó fuera por falta de datos.', fuera: 'Lo que descartas deja de sonar y queda aquí por si cambias de idea.' };
   function pintarLista(l) {
     const v = visibles(l), seg = v.reduce((a, r) => a + (r.d || 0), 0), completa = v.length && v.every((r) => r.d), va = motor.origen === l.id && ['suena', 'cargando'].includes(motor.estado);
     const pk = l.id + '|' + l.rolas.slice(0, 30).map(imagenDe).find(Boolean); if ($('lport').dataset.k !== pk) { $('lport').dataset.k = pk; $('lport').replaceChildren(portada(l.rolas, l.id)); }
@@ -696,7 +747,7 @@
   function pintarInicio(todas) {
     const h = new Date().getHours(), de = (id) => todas.find((x) => x.id === id), n = (l) => sonables(l).length;
     $('saludo').textContent = h >= 5 && h < 12 ? 'Buenos días' : h >= 12 && h < 20 ? 'Buenas tardes' : 'Buenas noches';
-    const bib = de('biblioteca'), pr = de('promos'), hoy = window.CRATE_LISTAS.find((x) => x.id !== 'promos' && x.id !== 'red-axes'), acc = [['gusta', 'Me gusta', n(de('quedo')) ? rolasN(n(de('quedo'))) : 'Aún nada', () => ver('lista', 'quedo')], ['disco', 'Tu biblioteca', bib ? rolasN(bib.rolas.length) : 'Conecta tu PC', () => bib ? ver('lista', 'biblioteca') : ver('carpetas')], ['artista', 'Artistas', '', () => ver('artistas')], ['nueva', 'Música nueva', hoy ? rolasN(n(de(hoy.id))) : '', () => ver('lista', hoy ? hoy.id : 'red-axes')], ['promo', 'Promos', pr ? rolasN(n(pr)) : '', () => ver('lista', 'promos')], ['reloj', 'Escuchadas', recientes.length ? rolasN(recientes.length) : 'Aún nada', () => recientes.length ? ver('lista', 'recientes') : nota('Aquí van quedando las rolas que escuchas')], ['cola', 'Cola', rolasN(Math.max(0, motor.cola.length - motor.i - 1)), () => { if ($('aluna') && vista !== 'sonando') $('aluna').onclick(); }], ['pc', 'Tu PC', srv ? 'Conectada' : 'Sin conectar', () => ver('carpetas')]];
+    const bib = de('biblioteca'), pr = de('promos'), hoy = window.CRATE_LISTAS.find((x) => x.id !== 'promos' && x.id !== 'red-axes'), acc = [['gusta', 'Me gusta', n(de('quedo')) ? rolasN(n(de('quedo'))) : 'Aún nada', () => ver('lista', 'quedo')], ['disco', 'Tu biblioteca', bib ? rolasN(bib.rolas.length) : 'Conecta tu PC', () => bib ? ver('lista', 'biblioteca') : ver('carpetas')], ['artista', 'Artistas', '', () => ver('artistas')], ['nueva', 'Música nueva', hoy ? rolasN(n(de(hoy.id))) : '', () => ver('lista', hoy ? hoy.id : 'red-axes')], ['promo', 'Promos', pr ? rolasN(n(pr)) : '', () => ver('lista', 'promos')], ...(srv || bajadas.size ? [['descarga', 'Descargado', estadoBaja() || (bajadas.size ? rolasN(bajadas.size) : 'Aún nada'), () => ver('lista', 'bajadas')]] : []), ['reloj', 'Escuchadas', recientes.length ? rolasN(recientes.length) : 'Aún nada', () => recientes.length ? ver('lista', 'recientes') : nota('Aquí van quedando las rolas que escuchas')], ['cola', 'Cola', rolasN(Math.max(0, motor.cola.length - motor.i - 1)), () => { if ($('aluna') && vista !== 'sonando') $('aluna').onclick(); }], ['pc', 'Tu PC', srv ? 'Conectada' : 'Sin conectar', () => ver('carpetas')]];
     const foco = document.activeElement && document.activeElement.closest('#v-inicio button'), quien = foco && [...document.querySelectorAll('#v-inicio button')].indexOf(foco);
     $('accesos').replaceChildren(...acc.map(([ic, t, d, f]) => crear('button', { type: 'button', onclick: f }, sv(ic), crear('span', {}, crear('b', { textContent: t }), d ? crear('small', { textContent: d }) : null))));
     const lis = (l) => tarjeta({ nombre: l.nombre, dato: rolasN(n(l)), rolas: l.rolas, semilla: l.id, abrir: () => ver('lista', l.id), tocar: n(l) ? () => motor.origen === l.id && motor.fuente ? motor.alternar() : tocarLista(l.id) : null, va: motor.origen === l.id && !!motor.fuente });
@@ -763,10 +814,10 @@
 
   function opciones(r, o) {
     const k = C.clave(r), q = claves(mem.quedo).has(k), fuera = claves(mem.fuera).has(k), propia = o.lista && mem.mias.find((x) => x.id === o.lista.id), suelta = o.lista && o.lista.id === 'agregadas', ultima = mem.mias.find((x) => x.id === mem.ultima);
-    const orden = o.cola ? 'cola' : ordenable(o.lista) ? 'lista' : '';
+    const pcr = enPC(r), orden = o.cola ? 'cola' : ordenable(o.lista) ? 'lista' : '';
     return [
       ['Poner después', () => encolar([r], true)], ['Agregar a la cola', () => encolar([r])], o.cola && ['Quitar de la cola', () => { const i = motor.cola.indexOf(o.cola); if (i > motor.i) { motor.cola.splice(i, 1); guardarCola(); pintarTodo(); } }], '-',
-      [q ? 'Ya no me gusta' : 'Me gusta', () => quedar(r)],
+      [q ? 'Ya no me gusta' : 'Me gusta', () => quedar(r)], pcr && (bajadas.has(pcr.ruta) ? ['Quitar descarga', () => quitarBajada(r)] : porBajar.has(pcr.ruta) ? ['Cancelar descarga', () => cancelarBaja(pcr.ruta)] : srv && ['Descargar', () => descargar([r])]),
       ultima && ultima !== propia && ['Guardar en ' + ultima.nombre, () => guardarEn(ultima, r)],
       ['Guardar en una lista', null, () => [...mem.mias.filter((l) => !l.sp).map((l) => [l.nombre, () => guardarEn(l, r)]), mem.mias.length ? '-' : null, ['Nueva lista', () => nuevaLista(r)]]],
       propia && ['Quitar de esta lista', () => quitarDe(propia.rolas, r, propia.nombre)], o.lista && o.lista.id === 'omitidas' && ['Sí es una rola: incluirla', () => incluir(r)], suelta && ['Quitar de Agregadas', () => quitarDe(mem.agregadas, r, 'Agregadas')], '-',
@@ -789,7 +840,7 @@
   function nuevaLista(r) { pedir({ titulo: 'Nueva lista', etiqueta: 'Nombre', boton: 'Crear' }, (n) => { const l = { id: 'm' + Date.now().toString(36), nombre: n.slice(0, 80), rolas: r ? [limpia(r)] : [] }; mem.mias.push(l); mem.ultima = l.id; guardar(); if (r) { pintarTodo(); nota('"' + r.t + '" en ' + l.nombre); } else ver('lista', l.id); }); }
   function opcionesLista() {
     const l = lista(abierta), m = mem.mias.find((x) => x.id === l.id), v = visibles(l);
-    return [l.grupo === 'YemeroFoni' && ['Actualizar desde SoundCloud', () => traerMiSC(true)], l.sabia && ['Cambiar condiciones', () => editarSabia(l.sabia)], l.sabia && ['Borrar lista', () => { const y = mem.sabias.slice(); mem.sabias = mem.sabias.filter((x) => x.id !== l.id); guardar(); ver('lista', 'red-axes'); pintarTodo(); nota('Borré ' + l.nombre, () => { mem.sabias = y; guardar(); ver('lista', l.id); pintarTodo(); }); }], v.length && ['Reproducir al azar', () => { mem.azar = true; tocarLista(l.id); }], v.length && v.length <= 500 && ['Agregar todo a la cola', () => encolar(v)], v.length && ['Seleccionar varias', () => { modoSel = true; pintarTodo(); }],
+    return [l.grupo === 'YemeroFoni' && ['Actualizar desde SoundCloud', () => traerMiSC(true)], l.sabia && ['Cambiar condiciones', () => editarSabia(l.sabia)], l.sabia && ['Borrar lista', () => { const y = mem.sabias.slice(); mem.sabias = mem.sabias.filter((x) => x.id !== l.id); guardar(); ver('lista', 'red-axes'); pintarTodo(); nota('Borré ' + l.nombre, () => { mem.sabias = y; guardar(); ver('lista', l.id); pintarTodo(); }); }], v.length && ['Reproducir al azar', () => { mem.azar = true; tocarLista(l.id); }], v.length && l.id !== 'bajadas' && (srv || bajadas.size) && v.some((r) => enPC(r)) && ['Descargar', () => descargar(v)], l.id === 'bajadas' && porBajar.size && ['Cancelar lo que falta', () => cancelarBaja()], l.id === 'bajadas' && bajadas.size && ['Borrar todas las descargas', borrarBajadas], v.length && v.length <= 500 && ['Agregar todo a la cola', () => encolar(v)], v.length && ['Seleccionar varias', () => { modoSel = true; pintarTodo(); }],
       m && '-', m && ['Cambiar nombre', () => pedir({ titulo: 'Cambiar nombre', etiqueta: 'Nombre', valor: m.nombre, boton: 'Guardar' }, (n) => { m.nombre = n.slice(0, 80); guardar(); pintarTodo(); })],
       m && ['Borrar lista', () => { const i = mem.mias.indexOf(m); mem.mias.splice(i, 1); guardar(); ver('lista', 'red-axes'); nota('Borraste ' + m.nombre, () => { mem.mias.splice(i, 0, m); guardar(); ver('lista', m.id); }); }],
       !v.length && !m && ['Nueva lista', () => nuevaLista()]];
@@ -940,7 +991,7 @@
   let sinCupo = 0;
   // La siguiente se busca mientras suena esta: al cambiar ya no hay espera. Solo una, para cuidar las 100 busquedas del dia
   const buscando = new Map(); let tAdelanta = 0;
-  function adelantar() { clearTimeout(tAdelanta); tAdelanta = setTimeout(() => { if (motor.estado !== 'suena') return; const r = motor.cola[motor.repite === 'lista' && motor.i === motor.cola.length - 1 ? 0 : motor.i + 1]; if (!r) return; const f = todasFuentes(r)[0]; if (f && f.tipo === 'busca') buscaUna(r); }, 4000); }
+  function adelantar() { clearTimeout(tAdelanta); tAdelanta = setTimeout(() => { if (motor.estado !== 'suena') return; const r = motor.cola[motor.repite === 'lista' && motor.i === motor.cola.length - 1 ? 0 : motor.i + 1]; if (!r) return; const f = todasFuentes(r)[0]; if (f && f.tipo === 'busca') buscaUna(r); else abreSiguiente(f).catch(() => {}); }, 4000); }
   function buscaUna(r) { const k = C.clave(r); if (hallados.has(k)) return Promise.resolve(hallados.get(k)); if (!buscando.has(k)) buscando.set(k, buscaEnYT(r).finally(() => buscando.delete(k))); return buscando.get(k); }
   async function buscaEnYT(r) {
     const k = C.clave(r); if (Date.now() < sinCupo) return '';
@@ -1049,6 +1100,8 @@
   let adios = false; addEventListener('pageshow', () => { adios = false; });
   const latir = (bien) => { if (adios && !bien) return; if (bien === 'adios') adios = true; const r = motor.rola; pon('crate-latido', { t: Date.now(), min: Math.round((Date.now() - desdeH) / 6e4), vista, estado: motor.estado, de: motor.fuente ? motor.fuente.tipo : '', tipo: r && r.archivo ? r.archivo.split('.').pop().toLowerCase() : '', fondo: document.hidden, leyendo: leyendoPC, cola: motor.cola.length, bib: carpetas.biblioteca.archivos.length, ...(bien ? { bien: 1 } : {}) }); };
   setInterval(() => latir(document.hidden && motor.estado !== 'suena'), 5000); addEventListener('pagehide', () => latir('adios')); document.addEventListener('visibilitychange', () => latir(document.hidden && motor.estado !== 'suena'));
-  setTimeout(alDiaSC, 6000);
-  window.__crate = { cierres, traerMiSC, contar: (k) => conteo.mas(k), motor, carpetas, ver, sincro, mem: () => mem, conteo, dormirEn: (ms) => { dormir = { fin: Date.now() + ms }; } };
+  setTimeout(alDiaSC, 6000); setTimeout(() => { revisarBajadas(); bajarSigue(); }, 3000);
+  addEventListener('online', () => { if (porBajar.size) bajarSigue(); }); document.addEventListener('visibilitychange', () => { if (!document.hidden && porBajar.size) bajarSigue(); });
+  if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+  window.__crate = { cierres, bajadas, porBajar, descargar, traerMiSC, contar: (k) => conteo.mas(k), motor, carpetas, ver, sincro, mem: () => mem, conteo, dormirEn: (ms) => { dormir = { fin: Date.now() + ms }; } };
 })();

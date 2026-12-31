@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://www.youtube.com">
 <link rel="preconnect" href="https://i.ytimg.com">
 <link rel="preload" href="titulos.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="estilo.css?v=21">
+<link rel="stylesheet" href="estilo.css?v=22">
 </head>
 <body data-vista="lista">
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
@@ -42,6 +42,7 @@
   <symbol id="i-nueva" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3"/></symbol>
   <symbol id="i-pc" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 5h16v11H4zM9 20h6M12 16v4"/></symbol>
   <symbol id="i-reloj" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.500 2"/></symbol>
+  <symbol id="i-descarga" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12M7 10.500l5 5 5-5M4 20.500h16"/></symbol>
   <symbol id="i-baja" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 9l7 7 7-7"/></symbol>
 </defs></svg>
 
@@ -71,6 +72,7 @@
         <div><h1 id="lt" tabindex="-1"></h1><p id="li"></p></div>
         <button type="button" id="opclista" class="mas" aria-label="Opciones de esta lista" aria-haspopup="menu"><svg aria-hidden="true"><use href="#i-mas"/></svg></button>
       </div>
+      <div id="lbaja" class="bajando" hidden></div>
       <div id="ordena" class="ordena" hidden><label class="oculto" for="filtro">Filtrar en esta lista</label><input id="filtro" type="search" placeholder="Filtrar en esta lista" autocomplete="off" spellcheck="false"><label class="oculto" for="orden">Ordenar</label><select id="orden"><option value="">Orden de la lista</option><option value="t">Título</option><option value="a">Artista</option><option value="d">Duración</option></select></div>
       <ol id="tabla" class="rolas"></ol>
       <button type="button" id="mastabla" class="linea" hidden>Ver más</button>
@@ -170,12 +172,13 @@
 <dialog id="dlg" aria-labelledby="dt"><form method="dialog"><h2 id="dt"></h2><div id="dtxt"></div><label for="dcampo" id="detiqueta"></label><input id="dcampo" autocomplete="off" spellcheck="false" required><div class="fila-botones"><button type="button" id="dno" class="linea">Cancelar</button><button type="submit" id="dsi" class="amarillo"></button></div></form></dialog>
 <div id="nota" class="nota" role="status" hidden><span></span><button type="button" hidden>Deshacer</button></div>
 <noscript>Crate necesita JavaScript para reproducir.</noscript>
-<script src="listas.js?v=21"></script>
-<script src="core.js?v=21"></script>
-<script src="datos.js?v=21"></script>
-<script src="servidor.js?v=21"></script>
-<script src="descubre.js?v=21"></script>
-<script src="catalogo.js?v=21"></script>
-<script src="app.js?v=21"></script>
+<script src="listas.js?v=22"></script>
+<script src="core.js?v=22"></script>
+<script src="datos.js?v=22"></script>
+<script src="servidor.js?v=22"></script>
+<script src="descubre.js?v=22"></script>
+<script src="catalogo.js?v=22"></script>
+<script src="descargas.js?v=22"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>

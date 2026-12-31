@@ -39,6 +39,8 @@
         const raiz = raizDe(s.map((x) => x.ruta)); for (const x of s) { x.ruta = relativa(x.ruta, raiz); x.nombre = x.ruta.split('/').pop(); } return s;
       },
       url(id, ruta, puede) { const q = new URLSearchParams({ ...partes, id }); if (/\.aiff?$/i.test(ruta) && !puede) { q.set('format', 'mp3'); q.set('maxBitRate', '320'); } else q.set('format', 'raw'); return cfg.url + '/rest/stream?' + q; },
+      // Para guardarla en el aparato: lo pesado en MP3 320 y, si tu PC no puede convertir, el original
+      paraBajar(id, ruta, puede) { const u = (x) => cfg.url + '/rest/stream?' + new URLSearchParams({ ...partes, id, ...x }), raw = ['raw', u({ format: 'raw' })]; return /\.(wav|aiff?|flac)$/i.test(ruta) ? [['mp3', u({ format: 'mp3', maxBitRate: '320' })], ...(/\.aiff?$/i.test(ruta) && !puede ? [] : [raw])] : [raw]; },
       portada: (id) => cfg.url + '/rest/getCoverArt?' + new URLSearchParams({ ...partes, id, size: 300 }),
       // Tus listas viajan en el comentario de una playlist privada de tu propio servidor
       async leer() { const l = ((await pide('getPlaylists')).playlists || {}).playlist || [], p = l.find((x) => x.name === NOMBRE); if (!p) return null; idLista = p.id; const c = (await pide('getPlaylist', { id: p.id })).playlist.comment; if (!c) return null; try { return JSON.parse(c); } catch (e) { return null; } },
