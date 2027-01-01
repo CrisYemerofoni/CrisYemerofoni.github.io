@@ -28,5 +28,20 @@
       const ya = new Set(); return l.filter((x) => x && x.title && x.permalink_url && x.sharing !== 'private').map((x) => ({ a: (x.user && x.user.username) || '', t: String(x.title).replace(/\s+/g, ' ').trim(), d: Math.round((x.full_duration || x.duration || 0) / 1000), sc: x.permalink_url.split('?')[0], ...(x.artwork_url ? { art: x.artwork_url.replace('-large.', '-t300x300.') } : {}) })).filter((x) => !ya.has(x.sc) && ya.add(x.sc));
     } finally { caja.remove(); }
   }
-  const API = { separa, leer, nucleo, LANZADAS }; if (typeof module !== 'undefined' && module.exports) module.exports = API; else window.CrateCatalogo = API;
+  // Cada rola con su archivo de la PC. La duracion manda: mismo nombre con otra duracion es otra version
+  const VAGAS = new Set(['mix', 'remix', 'original', 'final', 'track', 'rola', 'edit', 'dub', 'the', 'and', 'ft', 'feat', 'de', 'la', 'el', 'los', 'las', 'del', 'yemerofoni', 'yemero', 'foni', 'mastered', 'bounce', 'export', 'version', 'proyecto']);
+  const deNombre = (s) => nucleo(String(s).replace(/\.[a-z0-9]{2,5}$/i, '').replace(/_/g, ' ').replace(/^\s*\d{1,3}[\s.\-]+(?=\D)/, '')), propias = (n) => n.split(' ').filter((w) => w.length > 2 && !VAGAS.has(w));
+  function empareja(rolas, archivos) {
+    const por = new Map(); for (const f of archivos) { if (!(f.d >= 60)) continue; const k = Math.round(f.d); const l = por.get(k); if (l) l.push(f); else por.set(k, [f]); }
+    const s = new Map(); for (const r of rolas) {
+      if (!r.d) continue; const n = nucleo(r.t), junto = n.replace(/ /g, ''), ps = propias(n); let mejor = null, pun = 0;
+      for (let k = Math.round(r.d) - 3; k <= Math.round(r.d) + 3; k++) for (const f of por.get(k) || []) {
+        if (f.ns == null) f.ns = [f.t, f.nombre].filter(Boolean).map(deNombre); const dif = Math.abs(f.d - r.d);
+        for (const m of f.ns) { const w = propias(m); let p = 0; if (m === n || m.replace(/ /g, '') === junto) p = 10; else if (dif <= 2 && ps.length && ps.every((x) => w.includes(x))) p = 7; else if (dif <= 1.6 && w.length && w.every((x) => ps.includes(x))) p = 6; if (p && (p -= dif * .5) > pun) { pun = p; mejor = f; } }
+      }
+      if (mejor) s.set(r, mejor);
+    }
+    return s;
+  }
+  const API = { separa, empareja, leer, nucleo, LANZADAS }; if (typeof module !== 'undefined' && module.exports) module.exports = API; else window.CrateCatalogo = API;
 })();

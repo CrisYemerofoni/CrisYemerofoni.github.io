@@ -163,10 +163,11 @@
   }
 
   // ---------- Tu PC ----------
+  let todoPC = []; // todo lo que hay en tu PC, tambien lo que la biblioteca esconde
   const idsPC = new Map(); let estadoPC = 'nada', leyendoPC = false;
   const puedeAiff = (() => { try { return !!new Audio().canPlayType('audio/aiff'); } catch (e) { return false; } })();
   function usarPC(l) {
-    const b = carpetas.biblioteca, p = carpetas.promos, si = [], no = [], pr = [], ya = new Set(); let cortas = 0, iguales = 0; idsPC.clear();
+    const b = carpetas.biblioteca, p = carpetas.promos, si = [], no = [], pr = [], ya = new Set(); let cortas = 0, iguales = 0; idsPC.clear(); todoPC = l.filter((f) => f.d >= 60).map((f) => ({ ruta: f.ruta, nombre: f.nombre, t: f.t, d: f.d })); yfV = null;
     for (const f of l) {
       idsPC.set(f.ruta, f.id); if (/^promos\//i.test(f.ruta)) { pr.push({ nombre: f.a && f.t ? f.a + ' - ' + f.t + '.x' : f.nombre, ruta: f.ruta, carpeta: 'promos', d: f.d }); continue; }
       let m = D.motivo(f.ruta, f); if (mem.incluir.includes(f.ruta)) m = ''; if (m === 'sample') { cortas++; continue; }
@@ -196,7 +197,7 @@
       srv = x; estadoPC = 'lista'; carpetas.biblioteca.remoto = true; pon('crate-servidor', cfg); setTimeout(async () => { nota('Conectado con tu PC'); await sincro(); leerServidor(true); }); return true;
     });
   }
-  function dejarPC() { srv = null; clearTimeout(tSincro); try { localStorage.removeItem('crate-servidor'); } catch (e) {} bdDo('readwrite', (s) => s.delete('servidor')).catch(() => {}); for (const c of Object.values(carpetas)) if (c.remoto) Object.assign(c, { remoto: false, archivos: [], omitidas: [], estado: 'nada' }); armarIndice(); recordarCarpetas(); nota('Desconecté tu PC. Tus listas siguen aquí'); }
+  function dejarPC() { srv = null; todoPC = []; yfV = null; clearTimeout(tSincro); try { localStorage.removeItem('crate-servidor'); } catch (e) {} bdDo('readwrite', (s) => s.delete('servidor')).catch(() => {}); for (const c of Object.values(carpetas)) if (c.remoto) Object.assign(c, { remoto: false, archivos: [], omitidas: [], estado: 'nada' }); armarIndice(); recordarCarpetas(); nota('Desconecté tu PC. Tus listas siguen aquí'); }
 
   // ---------- Tus listas, iguales en todos lados ----------
   const aparato = lee('crate-aparato') || (() => { const x = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); pon('crate-aparato', x); return x; })();
@@ -401,9 +402,9 @@
   const K = window.CrateCatalogo, PERFIL = 'https://soundcloud.com/yemero-foni', SOLOSC = ['yf-sets', 'yf-todo'];
   let miSC = (() => { const x = lee('crate-sc'); return x && Array.isArray(x.l) ? { en: +x.en || 0, l: x.l.filter((r) => buena(r) && r.sc) } : { en: 0, l: [] }; })(), yfV = null, leyendoSC = false;
   function listasYF() {
-    if (yfV) return yfV; const p = K.separa(miSC.l), g = 'YemeroFoni';
+    if (yfV) return yfV; const enc = todoPC.length ? K.empareja([...miSC.l, ...K.separa([]).lanzadas], todoPC) : new Map(), con = (r) => { const f = enc.get(r) || (r.yt && [...enc].find(([x]) => x.yt === r.yt) || [])[1]; return f ? { ...r, archivo: f.ruta, carpeta: 'biblioteca' } : r; }, g = 'YemeroFoni', p = K.separa(miSC.l), todo = miSC.l.map(con); for (const k of ['lanzadas', 'ineditas', 'sets']) p[k] = p[k].map(con);
     yfV = [{ id: 'yf-released', nombre: 'Released', grupo: g, rolas: p.lanzadas }, { id: 'yf-unreleased', nombre: 'SoundCloud', grupo: g, rolas: p.ineditas }];
-    if (p.sets.length) yfV.push({ id: 'yf-sets', nombre: 'Tus sets y mezclas', grupo: g, rolas: p.sets }); if (miSC.l.length) yfV.push({ id: 'yf-todo', nombre: 'Todo tu SoundCloud', grupo: g, rolas: miSC.l }); return yfV;
+    if (p.sets.length) yfV.push({ id: 'yf-sets', nombre: 'Tus sets y mezclas', grupo: g, rolas: p.sets }); if (miSC.l.length) yfV.push({ id: 'yf-todo', nombre: 'Todo tu SoundCloud', grupo: g, rolas: todo }); return yfV;
   }
   async function leerSC(url, avisa) { if (!(window.SC && window.SC.Widget)) await apiSC(); return K.leer(url, avisa); }
   async function traerMiSC(aMano) {
@@ -722,7 +723,7 @@
   }
   function pintarExtra(l) {
     const e = $('lextra'), a = esArtista(l.id);
-{ const t = l.id === 'bajadas' ? estadoBaja() : '', x = $('lbaja'); x.hidden = l.id !== 'bajadas' || (!t && !bajadas.size); x.replaceChildren(...(x.hidden ? [] : [crear('span', { textContent: [t, bajadas.size ? mb(pesoBajadas()) + ' en este aparato' : ''].filter(Boolean).join(' · ') }), t ? crear('button', { type: 'button', className: 'linea', textContent: 'Cancelar', onclick: () => cancelarBaja() }) : ''])); }
+{ const t = l.id === 'bajadas' ? estadoBaja() : '', x = $('lbaja'), nPC = l.grupo === 'YemeroFoni' && todoPC.length ? l.rolas.filter((r) => r.archivo).length : 0; x.hidden = l.id !== 'bajadas' || (!t && !bajadas.size); x.replaceChildren(...(x.hidden ? [] : [crear('span', { textContent: [t, bajadas.size ? mb(pesoBajadas()) + ' en este aparato' : ''].filter(Boolean).join(' · ') }), t ? crear('button', { type: 'button', className: 'linea', textContent: 'Cancelar', onclick: () => cancelarBaja() }) : ''])); if (nPC) { x.hidden = false; const f = visibles(l).filter((r) => r.archivo && !bajadas.has(r.archivo) && !porBajar.has(r.archivo)); x.replaceChildren(crear('span', { textContent: (nPC === l.rolas.length ? 'Todas están' : nPC === 1 ? '1 de ' + l.rolas.length + ' está' : nPC + ' de ' + l.rolas.length + ' están') + ' en tu PC' + (f.length ? '' : ' y ya las descargaste') }), f.length && srv ? crear('button', { type: 'button', className: 'linea', textContent: 'Descargar', onclick: () => descargar(f) }) : ''); } }
     e.hidden = !a; if (!a) return e.replaceChildren(); const n = l.nombre, con = suenaCon(n), o = crear('ul', { className: 'repisa' }, ...con.map((x) => tarjeta({ nombre: x.nombre, dato: 'Artista', rolas: [x.r], semilla: x.nombre, abrir: () => ver('lista', 'artista:' + x.nombre) }))); o.setAttribute('role', 'list');
     e.replaceChildren(...(con.length ? [crear('div', { className: 'cabeza' }, crear('h2', { textContent: 'Suena con' })), o] : []), crear('button', { type: 'button', className: 'linea', textContent: 'Buscar más de ' + n, onclick: () => { $('texto').value = q = n; antes = [vista, abierta]; ver('buscar'); if (yt.clave) buscarYT(); } }));
   }
@@ -759,7 +760,7 @@
   const videoDe = (r) => (r.yt || hallados.get(C.clave(r)) || '');
   // Portada: la imagen del video si la rola tiene; si no, tu luna en una fase distinta para cada una
   // Tu musica de la PC lleva siempre tu luna; los videos, su imagen
-  const imagenDe = (r) => { if (r.archivo) return ''; if (r.art && /^https:\/\/[\w.-]+\.sndcdn\.com\//.test(r.art)) return r.art; const v = videoDe(r); return v ? 'https://i.ytimg.com/vi/' + v + '/mqdefault.jpg' : ''; };
+  const imagenDe = (r) => { if (r.archivo && !r.art) return ''; if (r.art && /^https:\/\/[\w.-]+\.sndcdn\.com\//.test(r.art)) return r.art; const v = videoDe(r); return v ? 'https://i.ytimg.com/vi/' + v + '/mqdefault.jpg' : ''; };
   // El video de YouTube mide 320; menos de 200 es su imagen de "no existe". Si tu archivo no trae portada, se prueba con el video
   function foto(r) { const i = crear('img', { alt: '', loading: 'lazy', decoding: 'async', width: 320, height: 180, referrerPolicy: 'no-referrer' }), otra = () => { const v = videoDe(r); if (v && !i.src.includes('ytimg')) i.src = 'https://i.ytimg.com/vi/' + v + '/mqdefault.jpg'; else i.remove(); }; i.onerror = otra; i.onload = () => { if (i.src.includes('ytimg') && i.naturalWidth < 200) otra(); }; i.src = imagenDe(r); return i; }
   function portada(rolas, semilla) {
